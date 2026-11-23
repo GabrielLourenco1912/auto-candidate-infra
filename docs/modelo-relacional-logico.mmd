@@ -1,0 +1,122 @@
+erDiagram
+    direction LR
+
+    users ||--o| perfil_cv : usuario_id
+    perfil_cv ||..o{ item_perfil : perfil_usuario_id
+    perfil_cv ||..o{ curriculo : perfil_usuario_id
+    users ||..o{ vaga : usuario_id
+    curriculo ||..o{ vaga : "FK composta da indicação"
+
+    item_perfil ||--o| habilidade : item_perfil_id
+    item_perfil ||--o| experiencia : item_perfil_id
+    item_perfil ||--o| formacao : item_perfil_id
+    item_perfil ||--o| projeto : item_perfil_id
+    item_perfil ||--o| certificacao : item_perfil_id
+    item_perfil ||--o| idioma : item_perfil_id
+
+    experiencia ||--o{ experiencia_habilidade : experiencia_id
+    habilidade ||--o{ experiencia_habilidade : habilidade_id
+    item_perfil ||..o{ experiencia_habilidade : "FK composta da experiência"
+    item_perfil ||..o{ experiencia_habilidade : "FK composta da habilidade"
+
+    users {
+        varchar(26) ulid PK "ULID da conta"
+    }
+    perfil_cv {
+        varchar(26) usuario_id PK, FK
+        varchar(150) nome "NOT NULL"
+        varchar(254) email_contato "NULL"
+        varchar(32) telefone "NULL"
+        varchar(255) localizacao "NULL"
+        text resumo_base "NULL"
+    }
+    item_perfil {
+        varchar(26) id PK
+        varchar(26) perfil_usuario_id FK "NOT NULL, UNIQUE com id, 1ª no índice"
+        varchar(20) tipo "NOT NULL, tipo do detalhe, 2ª no índice"
+    }
+    habilidade {
+        varchar(26) item_perfil_id PK, FK
+        varchar(150) nome "NOT NULL"
+        varchar(100) categoria "NULL"
+        varchar(50) nivel "NULL"
+    }
+    experiencia {
+        varchar(26) item_perfil_id PK, FK
+        varchar(150) empresa "NOT NULL"
+        varchar(150) cargo "NOT NULL"
+        date inicio "NOT NULL"
+        date fim "NULL, >= inicio"
+        text descricao "NULL"
+        text realizacoes "NULL"
+    }
+    formacao {
+        varchar(26) item_perfil_id PK, FK
+        varchar(150) instituicao "NOT NULL"
+        varchar(150) curso "NOT NULL"
+        varchar(80) grau "NULL"
+        date inicio "NULL"
+        date fim "NULL, >= inicio quando informado"
+    }
+    projeto {
+        varchar(26) item_perfil_id PK, FK
+        varchar(150) nome "NOT NULL"
+        text descricao "NULL"
+        varchar(2048) url "NULL"
+    }
+    certificacao {
+        varchar(26) item_perfil_id PK, FK
+        varchar(150) nome "NOT NULL"
+        varchar(150) emissor "NOT NULL"
+        date emitida_em "NULL"
+        date expira_em "NULL, >= emitida_em quando informado"
+        varchar(2048) url_credencial "NULL"
+    }
+    idioma {
+        varchar(26) item_perfil_id PK, FK
+        varchar(80) nome "NOT NULL"
+        varchar(50) nivel "NULL"
+    }
+    experiencia_habilidade {
+        varchar(26) experiencia_id PK, FK "FK composta com perfil_usuario_id"
+        varchar(26) habilidade_id PK, FK "FK composta com perfil_usuario_id"
+        varchar(26) perfil_usuario_id FK "NOT NULL, parte das duas FKs compostas"
+    }
+    curriculo {
+        varchar(26) id PK
+        varchar(26) perfil_usuario_id FK "NOT NULL, UNIQUE com id, 1ª no índice"
+        varchar(1024) url_arquivo "NOT NULL"
+        varchar(255) nome_arquivo "NOT NULL"
+        varchar(255) objetivo "NOT NULL"
+        text descricao "NOT NULL"
+        timestamp(6) criado_em "NOT NULL, UTC, 2ª no índice DESC"
+    }
+    vaga {
+        varchar(26) id PK
+        varchar(26) usuario_id FK "NOT NULL, parte da FK para curriculo, 1ª no índice"
+        varchar(26) id_curriculo_indicado FK "NOT NULL, FK composta com usuario_id"
+        varchar(150) cargo "NOT NULL"
+        varchar(150) empresa "NOT NULL"
+        varchar(2048) url_origem "NOT NULL"
+        date publicada_em "NOT NULL"
+        date encerra_em "NULL, >= publicada_em"
+        varchar(50) modalidade "NULL"
+        text descricao "NOT NULL"
+        text requisitos "NULL"
+        tinyint score_compatibilidade "UNSIGNED, NULL, 0 a 100, 2ª no índice DESC"
+        tinyint score_chance_entrevista "UNSIGNED, NULL, 0 a 100, 3ª no índice DESC"
+    }
+
+    %% Os identificadores VARCHAR(26) armazenam ULIDs.
+    %% UNIQUE (perfil_usuario_id, id) em item_perfil e curriculo.
+    %% PK experiencia_habilidade (experiencia_id, habilidade_id).
+    %% FK experiencia_habilidade (perfil_usuario_id, experiencia_id) -> item_perfil (perfil_usuario_id, id).
+    %% FK experiencia_habilidade (perfil_usuario_id, habilidade_id) -> item_perfil (perfil_usuario_id, id).
+    %% FK vaga (usuario_id, id_curriculo_indicado) -> curriculo (perfil_usuario_id, id).
+
+    %% Cada posição indicada nas colunas pertence ao índice composto sugerido para aquela tabela.
+    %% CREATE INDEX idx_item_perfil_tipo ON item_perfil (perfil_usuario_id, tipo)
+    %% CREATE INDEX idx_curriculo_historico ON curriculo (perfil_usuario_id, criado_em DESC)
+    %% CREATE INDEX idx_vaga_ranking ON vaga (usuario_id, score_compatibilidade DESC, score_chance_entrevista DESC)
+    %% O ranking ordena por compatibilidade e usa a chance de entrevista como desempate.
+    %% PK e UNIQUE já definem índices. O InnoDB cria um índice para a FK quando falta um compatível.

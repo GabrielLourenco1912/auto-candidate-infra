@@ -1,0 +1,108 @@
+erDiagram
+    USUARIO ||..o| PERFIL_CV : possui
+    PERFIL_CV ||..o{ ITEM_PERFIL : "reúne"
+    ITEM_PERFIL ||--o| HABILIDADE : detalha
+    ITEM_PERFIL ||--o| EXPERIENCIA : detalha
+    ITEM_PERFIL ||--o| FORMACAO : detalha
+    ITEM_PERFIL ||--o| PROJETO : detalha
+    ITEM_PERFIL ||--o| CERTIFICACAO : detalha
+    ITEM_PERFIL ||--o| IDIOMA : detalha
+    EXPERIENCIA ||--o{ EXPERIENCIA_HABILIDADE : demonstra
+    HABILIDADE ||--o{ EXPERIENCIA_HABILIDADE : aparece
+
+    PERFIL_CV ||..o{ CURRICULO : guarda
+    USUARIO ||..o{ VAGA : salva
+    CURRICULO ||..o{ VAGA : "é indicado para"
+
+    USUARIO {
+        ulid ulid PK
+    }
+    PERFIL_CV {
+        ulid usuario_id PK, FK
+        texto nome
+        texto email_contato
+        texto telefone
+        texto localizacao
+        texto resumo_base
+    }
+    ITEM_PERFIL {
+        ulid id PK
+        ulid perfil_usuario_id FK
+        texto tipo
+    }
+    HABILIDADE {
+        ulid item_perfil_id PK, FK
+        texto nome
+        texto categoria
+        texto nivel
+    }
+    EXPERIENCIA {
+        ulid item_perfil_id PK, FK
+        texto empresa
+        texto cargo
+        data inicio
+        data fim
+        texto descricao
+        texto realizacoes
+    }
+    EXPERIENCIA_HABILIDADE {
+        ulid experiencia_id PK, FK
+        ulid habilidade_id PK, FK
+    }
+    FORMACAO {
+        ulid item_perfil_id PK, FK
+        texto instituicao
+        texto curso
+        texto grau
+        data inicio
+        data fim
+    }
+    PROJETO {
+        ulid item_perfil_id PK, FK
+        texto nome
+        texto descricao
+        texto url
+    }
+    CERTIFICACAO {
+        ulid item_perfil_id PK, FK
+        texto nome
+        texto emissor
+        data emitida_em
+        data expira_em
+        texto url_credencial
+    }
+    IDIOMA {
+        ulid item_perfil_id PK, FK
+        texto nome
+        texto nivel
+    }
+    CURRICULO {
+        ulid id PK
+        ulid perfil_usuario_id FK
+        texto url_arquivo "Endereço no armazenamento local"
+        texto nome_arquivo
+        texto objetivo
+        texto descricao
+        instante criado_em
+    }
+    VAGA {
+        ulid id PK
+        ulid usuario_id FK
+        ulid id_curriculo_indicado FK
+        texto cargo
+        texto empresa
+        texto url_origem
+        data publicada_em "Obrigatória"
+        data encerra_em "Opcional"
+        texto modalidade
+        texto descricao
+        texto requisitos
+        inteiro score_compatibilidade "0 a 100 com base no perfil"
+        inteiro score_chance_entrevista "Estimativa de 0 a 100"
+    }
+
+    %% Cada item do perfil possui um registro de detalhe compatível com seu tipo.
+    %% Cada geração salva um arquivo próprio. Objetivo e descrição apoiam a escolha de reutilizar um arquivo ou gerar outro.
+    %% Os scores são preenchidos após a análise da vaga.
+    %% O currículo indicado pertence à mesma conta da vaga e pode ser indicado para várias vagas.
+    %% Experiências e habilidades associadas pertencem à mesma conta.
