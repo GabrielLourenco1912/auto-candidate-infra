@@ -1,0 +1,72 @@
+services:
+  web:
+    build:
+      context: ./web
+      dockerfile: ../docker/web.Dockerfile
+    ports:
+      - "127.0.0.1:${WEB_PORT:-3000}:3000"
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: ../docker/backend.Dockerfile
+    environment:
+      DB_URL: "jdbc:mysql://mysql:3306/${MYSQL_DATABASE:-auto_candidate}"
+      DB_USERNAME: "${MYSQL_USER:-auto_candidate}"
+      DB_PASSWORD: "${MYSQL_PASSWORD:?Defina MYSQL_PASSWORD no .env}"
+      JWT_SECRET: "${JWT_SECRET:?Defina JWT_SECRET no .env}"
+      JWT_ISSUER: "${JWT_ISSUER:-https://auto-candidate.local}"
+      CORS_ALLOWED_ORIGINS: "${CORS_ALLOWED_ORIGINS:-http://localhost:${WEB_PORT:-3000},http://127.0.0.1:${WEB_PORT:-3000}}"
+      REFRESH_COOKIE_SECURE: "${REFRESH_COOKIE_SECURE:-false}"
+      MAIL_HOST: "${MAIL_HOST:-smtp}"
+      MAIL_PORT: "${MAIL_PORT:-1025}"
+      MAIL_FROM: "${MAIL_FROM:-no-reply@auto-candidate.local}"
+      MAIL_USERNAME: "${MAIL_USERNAME:-}"
+      MAIL_PASSWORD: "${MAIL_PASSWORD:-}"
+      MAIL_SMTP_AUTH: "${MAIL_SMTP_AUTH:-false}"
+      MAIL_STARTTLS_ENABLED: "${MAIL_STARTTLS_ENABLED:-false}"
+    ports:
+      - "127.0.0.1:${BACKEND_PORT:-8080}:8080"
+    depends_on:
+      mysql:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/health/ready"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+
+  mysql:
+    image: mysql:8.4
+    environment:
+      MYSQL_DATABASE: "${MYSQL_DATABASE:-auto_candidate}"
+      MYSQL_USER: "${MYSQL_USER:-auto_candidate}"
+      MYSQL_PASSWORD: "${MYSQL_PASSWORD:?Defina MYSQL_PASSWORD no .env}"
+      MYSQL_ROOT_PASSWORD: "${MYSQL_ROOT_PASSWORD:?Defina MYSQL_ROOT_PASSWORD no .env}"
+    volumes:
+      - mysql-data:/var/lib/mysql
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          MYSQL_PWD="$$MYSQL_PASSWORD" mysql --protocol=TCP --host=127.0.0.1
+          --user="$$MYSQL_USER" --database="$$MYSQL_DATABASE" --execute='SELECT 1'
+      interval: 5s
+      timeout: 5s
+      retries: 15
+      start_period: 30s
+
+  auxiliar:
+    build:
+      context: ./docker
+      dockerfile: auxiliar.Dockerfile
+
+  smtp:
+    image: axllent/mailpit:v1.27
+    profiles: ["mail"]
+    ports:
+      - "127.0.0.1:${MAIL_UI_PORT:-8025}:8025"
+
+volumes:
+  mysql-data:
