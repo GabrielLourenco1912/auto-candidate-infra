@@ -1,0 +1,9 @@
+[submodule "backend"]
+	path = backend
+	url = ../auto-candidate-backend.git
+[submodule "web"]
+	path = web
+	url = ../auto-candidate-web.git
+[submodule "mobile"]
+	path = mobile
+	url = ../auto-candidate-mobile.git
