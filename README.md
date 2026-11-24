@@ -17,12 +17,13 @@ O repositório raiz gerencia o ambiente com Docker Compose. O código das aplica
 | Web | `http://localhost:3000` |
 | Backend | `http://localhost:8080`. Consulte `GET /health/ready` para verificar a conexão com o banco. |
 | MySQL | `mysql:3306` na rede do Compose, com dados no volume `mysql-data`. |
+| Currículos | PDFs no volume `curriculos-data`, com download pela API. |
 | Auxiliar | Contêiner Alpine reservado para o próximo serviço. |
 | Mailpit | `http://localhost:8025` para ler os códigos enviados pelo backend. |
 
 Para usar um SMTP externo, configure `MAIL_HOST`, `MAIL_PORT`, `MAIL_FROM` e as opções de autenticação e TLS do servidor no `.env`. Suba os serviços com `docker compose up --build --wait`. Em uma implantação HTTPS, defina `REFRESH_COOKIE_SECURE=true` e configure `CORS_ALLOWED_ORIGINS` com as origens da aplicação web.
 
-O [guia do backend](backend/README.md) descreve as rotas de autenticação e de acesso à própria conta.
+Veja as rotas REST, as ferramentas MCP e a configuração do host autorizado. [Arquitetura do backend](docs/arquitetura-backend.md) · [Guia de configuração](backend/README.md)
 
 ## Submódulos
 

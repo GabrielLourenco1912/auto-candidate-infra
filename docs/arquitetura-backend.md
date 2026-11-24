@@ -1,6 +1,6 @@
 # Arquitetura do backend
 
-A arquitetura proposta reúne a API REST, o servidor OAuth do Spring Security e o adaptador MCP no Spring Boot. REST e MCP chamam os mesmos serviços de perfil, currículos e vagas. O MySQL guarda os dados, consentimentos e autorizações. Os PDFs ficam em um volume local e são servidos por uma rota autenticada. [Fluxograma](fluxograma-backend.mmd) · [Casos de uso](diagrama-casos-de-uso.mmd) · [Modelo relacional](modelo-relacional.md)
+O backend reúne a API REST, o servidor OAuth do Spring Security e o adaptador MCP no Spring Boot. REST e MCP chamam os mesmos serviços de perfil, currículos e vagas. O Flyway migra o esquema MySQL, e o JPA valida os mapeamentos com `ddl-auto: validate`. Os PDFs ficam em um volume local e são servidos por uma rota autenticada. [Fluxograma](fluxograma-backend.mmd) · [Casos de uso](diagrama-casos-de-uso.mmd) · [Modelo relacional](modelo-relacional.md)
 
 ## Autenticação e autorização
 
@@ -9,7 +9,7 @@ A arquitetura proposta reúne a API REST, o servidor OAuth do Spring Security e 
 - **Consentimento.** Use Authorization Code com PKCE S256, `redirect_uri` cadastrada e validação de `state` e `iss` no retorno ao host. A sessão web do OAuth reaproveita a validação de senha e código por e-mail, com cookie seguro e proteção CSRF. O host troca o código por tokens autenticando-se por `tls_client_auth`. O parâmetro `resource` no consentimento e na troca de tokens identifica a URL canônica de `/mcp`. [Autorização MCP](https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization) · [Práticas atuais de OAuth](https://www.rfc-editor.org/rfc/rfc9700.html)
 - **Cada chamada MCP.** O JWT de acesso dura 10 minutos e usa chave de assinatura própria. Ele carrega o ULID do usuário no `sub`, a URL de `/mcp` no `aud` e a impressão do certificado em `cnf.x5t#S256`. O backend valida a assinatura, o emissor, o recurso, a validade, o `client_id` e a correspondência com o certificado da conexão. Confere ainda o estado da conta, do token e da concessão antes de aplicar o escopo da ferramenta. A renovação exige mTLS e gira o refresh token. Revogar o vínculo pelo REST encerra o acesso e a renovação. [Spring Security, tokens vinculados a certificado](https://docs.spring.io/spring-security/reference/7.0/servlet/oauth2/authorization-server/configuration-model.html)
 
-As entradas `api` e `mcp` levam à mesma aplicação. `api` serve REST e o fluxo de navegador em HTTPS. `mcp` exige certificado de cliente e atende as chamadas entre servidores. O metadata OAuth anuncia os aliases mTLS de token e revogação. Com um proxy na frente, o listener `mcp` recebe passagem de TLS para ler o certificado da conexão. [Aliases mTLS e terminação TLS](https://www.rfc-editor.org/rfc/rfc8705.html)
+As entradas `api` e `mcp` levam à mesma aplicação. `api` serve REST e o fluxo de navegador em HTTPS. `mcp` exige o certificado do cliente cadastrado e atende as chamadas entre servidores. O metadata OAuth anuncia os aliases mTLS de token e revogação. Com um proxy na frente, o listener `mcp` recebe passagem de TLS para ler o certificado da conexão. Adicione `docker/compose.mcp.yaml` ao Compose para ativar a integração. [Guia de configuração](../backend/README.md) · [Aliases mTLS e terminação TLS](https://www.rfc-editor.org/rfc/rfc8705.html)
 
 ## Endpoints REST na entrada `api`
 

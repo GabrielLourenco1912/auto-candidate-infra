@@ -11,7 +11,7 @@ services:
       context: ./backend
       dockerfile: ../docker/backend.Dockerfile
     environment:
-      DB_URL: "jdbc:mysql://mysql:3306/${MYSQL_DATABASE:-auto_candidate}"
+      DB_URL: "jdbc:mysql://mysql:3306/${MYSQL_DATABASE:-auto_candidate}?preserveInstants=true&connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true"
       DB_USERNAME: "${MYSQL_USER:-auto_candidate}"
       DB_PASSWORD: "${MYSQL_PASSWORD:?Defina MYSQL_PASSWORD no .env}"
       JWT_SECRET: "${JWT_SECRET:?Defina JWT_SECRET no .env}"
@@ -25,8 +25,13 @@ services:
       MAIL_PASSWORD: "${MAIL_PASSWORD:-}"
       MAIL_SMTP_AUTH: "${MAIL_SMTP_AUTH:-false}"
       MAIL_STARTTLS_ENABLED: "${MAIL_STARTTLS_ENABLED:-false}"
+      ADZUNA_APP_ID: "${ADZUNA_APP_ID:-}"
+      ADZUNA_APP_KEY: "${ADZUNA_APP_KEY:-}"
+      ADZUNA_PAIS: "${ADZUNA_PAIS:-br}"
     ports:
       - "127.0.0.1:${BACKEND_PORT:-8080}:8080"
+    volumes:
+      - curriculos-data:/var/lib/auto-candidate/curriculos
     depends_on:
       mysql:
         condition: service_healthy
@@ -70,3 +75,4 @@ services:
 
 volumes:
   mysql-data:
+  curriculos-data:
