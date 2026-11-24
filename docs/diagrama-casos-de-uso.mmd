@@ -1,0 +1,49 @@
+flowchart LR
+    usuario["«ator»<br/><b>Usuário</b><br/>Web ou mobile"]
+    hostMcp["«ator»<br/><b>Host MCP autorizado</b>"]
+
+    subgraph sistema["Auto Candidate · backend"]
+        autenticar(["Autenticar-se"])
+        gerenciarPerfil(["Gerenciar perfil e itens"])
+        gerenciarAcesso(["Autorizar ou revogar acesso MCP"])
+        consultarPerfil(["Consultar dados profissionais"])
+        pesquisarVagas(["Pesquisar vagas"])
+        consultarVagas(["Consultar vagas salvas"])
+        registrarVaga(["Registrar vaga"])
+        indicarCurriculo(["Indicar currículo da própria conta"])
+        consultarCurriculos(["Consultar histórico de currículos"])
+        gerarCurriculo(["Gerar currículo em PDF"])
+        baixarCurriculo(["Baixar currículo"])
+
+        registrarVaga -.->|"«include»"| indicarCurriculo
+        gerarCurriculo -.->|"«extend» · quando precisar de um novo arquivo"| indicarCurriculo
+    end
+
+    portaisVagas["«ator externo»<br/><b>Portais de vagas</b>"]
+
+    usuario --- autenticar
+    usuario --- gerenciarPerfil
+    usuario --- gerenciarAcesso
+    usuario --- pesquisarVagas
+    usuario --- consultarVagas
+    usuario --- registrarVaga
+    usuario --- consultarCurriculos
+    usuario --- gerarCurriculo
+    usuario --- baixarCurriculo
+
+    hostMcp --- consultarPerfil
+    hostMcp --- pesquisarVagas
+    hostMcp --- consultarVagas
+    hostMcp --- registrarVaga
+    hostMcp --- consultarCurriculos
+    hostMcp --- gerarCurriculo
+
+    pesquisarVagas --- portaisVagas
+    usuario -.->|"Candidatura manual"| portaisVagas
+
+    classDef ator fill:#e0f2fe,stroke:#0369a1,color:#0c4a6e
+    classDef caso fill:#dcfce7,stroke:#15803d,color:#14532d
+    classDef externo fill:#fef3c7,stroke:#b45309,color:#78350f
+    class usuario,hostMcp ator
+    class autenticar,gerenciarPerfil,gerenciarAcesso,consultarPerfil,pesquisarVagas,consultarVagas,registrarVaga,indicarCurriculo,consultarCurriculos,gerarCurriculo,baixarCurriculo caso
+    class portaisVagas externo
