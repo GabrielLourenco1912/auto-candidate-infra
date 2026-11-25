@@ -44,11 +44,19 @@ Em `POST /mcp`, o host usa `server/discover` para conhecer o servidor, `tools/li
 | `GET`, `POST /api/perfil-cv/itens` | `itens_perfil_listar`, `item_perfil_criar` | Listar ou cadastrar habilidades, experiências, formações, projetos, certificações e idiomas. |
 | `GET`, `PUT`, `DELETE /api/perfil-cv/itens/{id}` | `item_perfil_obter`, `item_perfil_atualizar`, `item_perfil_excluir` | Consultar, editar ou remover um item. |
 | `GET`, `PUT /api/perfil-cv/experiencias/{id}/habilidades` | `experiencia_habilidades_listar`, `experiencia_habilidades_substituir` | Consultar ou substituir habilidades associadas a uma experiência. |
-| `GET`, `POST /api/curriculos` | `curriculos_listar`, `curriculo_gerar` | Consultar o histórico ou salvar um novo PDF. |
+| `GET`, `POST /api/curriculos` | `curriculos_listar`, `curriculo_criar` | Consultar o histórico ou criar um currículo enviando seu PDF pronto. |
 | `GET`, `PATCH`, `DELETE /api/curriculos/{id}` | `curriculo_obter`, `curriculo_atualizar`, `curriculo_excluir` | Consultar, editar metadados, substituir o PDF ou excluir o registro. |
 | `GET /api/curriculos/{id}/arquivo` | `curriculo_baixar` | Obter o PDF após validar a titularidade. |
 | `GET`, `POST /api/vagas` | `vagas_listar`, `vaga_registrar` | Listar vagas com filtros ou registrar um lote com currículo indicado em cada vaga. |
 | `GET`, `PATCH`, `DELETE /api/vagas/{id}` | `vaga_obter`, `vaga_atualizar`, `vaga_excluir` | Consultar, editar ou remover uma vaga salva. |
+
+### Enviar currículo
+
+O modelo produz o PDF antes da chamada. Via MCP, `curriculo_criar` recebe `nome_arquivo` terminado em `.pdf`, `objetivo`, `descricao`, `pdf_base64` e `chave_idempotencia`. Use Base64 padrão com os bytes do arquivo. O backend aceita PDFs de até 5 MiB, valida o arquivo e grava os bytes recebidos. A resposta traz `structuredContent.id` e `structuredContent.url_arquivo`. O campo `id_curriculo_indicado` recebe esse ID ao registrar a vaga.
+
+Via REST, `POST /api/curriculos` recebe `multipart/form-data` com a parte `metadados` em `application/json` e a parte `arquivo` com o PDF. Os metadados contêm `nome_arquivo`, `objetivo` e `descricao`. Um perfil cadastrado é necessário para vincular o currículo à conta.
+
+Use `curriculo_atualizar` com `pdf_base64` opcional para substituir o PDF. No REST, `PATCH /api/curriculos/{id}` aceita JSON para editar apenas os metadados. Para substituir o PDF, envie multipart com `arquivo` e inclua `metadados` se houver alterações. O ULID do currículo e sua URL de download permanecem válidos.
 
 ### Tipos de item no catálogo MCP
 
@@ -76,14 +84,14 @@ Use `endereco` e `modalidade` como parâmetros de `GET /api/vagas` ou no objeto 
 ## Papel do modelo e do backend
 
 - **Perfil.** O modelo lê os dados profissionais, identifica lacunas e sugere melhorias. As alterações são executadas com as ferramentas de perfil. Se houver currículos associados, a exclusão do perfil retorna `409`. Quando permitida, remove o perfil, seus itens e vínculos na mesma operação.
-- **Currículos.** O modelo examina objetivo, descrição e, quando útil, o PDF salvo. Pode recomendar o reúso ou enviar a composição desejada por `tools/call`. Gerar cria um registro com novo ULID. Atualizar aceita metadados e uma lista `item_ids` opcional para recompor o PDF do mesmo registro. As vagas vinculadas passam a usar o arquivo atualizado. Excluir um currículo indicado retorna `409` até a vaga indicar outro currículo ou ser excluída.
+- **Currículos.** O modelo examina objetivo, descrição e, quando útil, o PDF salvo. Pode recomendar o reúso ou elaborar um PDF e enviá-lo por `tools/call`. A criação devolve um novo ULID. Na substituição, vagas vinculadas passam a usar o arquivo recebido para o mesmo currículo. Excluir um currículo indicado retorna `409` até a vaga indicar outro currículo ou ser excluída.
 - **Vagas.** O modelo pesquisa nas fontes disponíveis no host, classifica e prioriza os anúncios. Estima a compatibilidade com o perfil e a chance de entrevista de 0 a 100. O backend recebe as vagas selecionadas via MCP e valida os requisitos, os scores, a publicação, o encerramento opcional e o `id_curriculo_indicado` obrigatório da mesma conta.
 
-`curriculo_gerar` e `vaga_registrar` usam `chave_idempotencia` para tratar reenvios. O modelo solicita toda persistência por `tools/call`. Os serviços do backend aplicam as validações e gravam os dados e arquivos.
+`curriculo_criar` e `vaga_registrar` usam `chave_idempotencia` para tratar reenvios. Repetir a criação com os mesmos metadados e bytes devolve o registro original. A mesma chave com outro PDF ou outros metadados retorna `409`.
 
 ## Caso de uso · selecionar uma vaga Java
 
 1. O usuário entra no aplicativo, cria a API Key e configura o host do modelo. O host troca a chave por um JWT e chama `tools/list`.
 2. O modelo consulta o perfil, pesquisa anúncios nas suas fontes e calcula os scores. Quando precisa refinar o perfil, sugere ajustes e aplica os dados confirmados por meio das ferramentas de perfil.
-3. O modelo consulta `curriculos_listar` e escolhe entre reutilizar um arquivo, gerar um novo com `curriculo_gerar` ou editar um existente com `curriculo_atualizar`. Em seguida, envia as vagas selecionadas em um lote para `vaga_registrar`, com requisitos, datas, scores e currículo indicado por vaga.
+3. O modelo consulta `curriculos_listar` e escolhe entre reutilizar um arquivo ou produzir um PDF. Para um novo currículo, envia o arquivo pronto com `curriculo_criar`. Para substituir o PDF de um currículo salvo, usa `curriculo_atualizar`. Em seguida, registra as vagas selecionadas em um lote com requisitos, datas, scores e currículo indicado por vaga.
 4. No aplicativo, o usuário consulta `GET /api/vagas`, baixa o PDF e se candidata pelo anúncio original.

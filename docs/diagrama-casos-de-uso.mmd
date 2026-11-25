@@ -9,7 +9,7 @@ flowchart LR
         listarFerramentas(["Consultar catálogo MCP"])
         gerenciarConta(["Consultar ou editar a própria conta"])
         gerenciarPerfil(["Gerenciar perfil, itens e vínculos"])
-        gerenciarCurriculos(["Consultar, gerar, editar, baixar<br/>ou excluir currículos"])
+        gerenciarCurriculos(["Consultar, enviar PDF, editar,<br/>baixar ou excluir currículos"])
         gerenciarVagas(["Consultar, filtrar, editar<br/>ou excluir vagas"])
         registrarVaga(["Registrar lote de vagas"])
         indicarCurriculo(["Indicar currículo da conta por vaga"])
@@ -19,13 +19,14 @@ flowchart LR
 
     fontes["«externo»<br/><b>Fontes e portais de vagas</b>"]
     pesquisar(["Pesquisar, classificar<br/>e priorizar anúncios"])
+    produzirPdf(["Produzir PDF do currículo"])
     candidatar(["Enviar candidatura"])
 
     usuario --- autenticar & gerenciarChave
     usuario --- gerenciarConta & gerenciarPerfil & gerenciarCurriculos & gerenciarVagas & registrarVaga
     modelo --- trocarChave & listarFerramentas
     modelo --- gerenciarConta & gerenciarPerfil & gerenciarCurriculos & gerenciarVagas & registrarVaga
-    modelo --- pesquisar
+    modelo --- pesquisar & produzirPdf
     pesquisar --- fontes
     usuario --- candidatar
     candidatar --- fontes
@@ -37,4 +38,4 @@ flowchart LR
     class usuario,modelo ator
     class autenticar,gerenciarChave,trocarChave,listarFerramentas sessao
     class gerenciarConta,gerenciarPerfil,gerenciarCurriculos,gerenciarVagas,registrarVaga,indicarCurriculo caso
-    class fontes,pesquisar,candidatar externo
+    class fontes,pesquisar,candidatar,produzirPdf externo

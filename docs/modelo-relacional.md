@@ -150,7 +150,7 @@ As FKs para os detalhes garantem que os itens sejam uma experiência e uma habil
 
 `UNIQUE (perfil_usuario_id, id)` permite que uma vaga referencie o currículo e seu proprietário na mesma chave.
 
-Uma nova geração insere um registro e grava um novo arquivo. A atualização grava o novo PDF antes de trocar `arquivo_id` e remove o anterior após o commit. Vagas vinculadas continuam apontando para aquele ULID e passam a usar o PDF atualizado.
+O upload inicial insere o registro e grava o PDF recebido. A substituição grava o novo arquivo antes de trocar `arquivo_id` e remove o anterior após o commit. Vagas vinculadas continuam apontando para aquele ULID e passam a usar o PDF atualizado.
 
 ### `vaga`
 

@@ -1,6 +1,6 @@
 flowchart TB
     usuario(["Usuário · Web ou mobile"])
-    modelo(["Modelo · pesquisa, classificação e priorização"])
+    modelo(["Modelo · pesquisa vagas, prioriza e produz PDFs"])
     fontes["Fontes de vagas"]
     host["Host MCP<br/>Guarda a API Key e renova o JWT"]
 
@@ -24,16 +24,16 @@ flowchart TB
     usuario --> login
     gerar -->|"Usuário recebe a chave e configura o host"| host
     modelo <-->|"Consulta anúncios"| fontes
-    modelo --- host
+    modelo -->|"PDF pronto e dados da vaga"| host
     host -->|"Troca inicial e renovação"| troca
 
     subgraph rotasRest["Rotas REST de recursos"]
         direction LR
         perfil["<b>Conta e perfil</b><br/>GET, PUT /api/users/{id}<br/>GET, PUT, DELETE /api/perfil-cv<br/>GET, POST /api/perfil-cv/itens<br/>GET, PUT, DELETE /api/perfil-cv/itens/{id}<br/>GET, PUT /api/perfil-cv/experiencias/{id}/habilidades"]
-        arquivosVagas["<b>Currículos e vagas</b><br/>GET, POST /api/curriculos<br/>GET, PATCH, DELETE /api/curriculos/{id}<br/>GET /api/curriculos/{id}/arquivo<br/>GET /api/vagas · filtros de endereço e modalidade<br/>POST /api/vagas · registro em lote<br/>GET, PATCH, DELETE /api/vagas/{id}"]
+        arquivosVagas["<b>Currículos e vagas</b><br/>GET /api/curriculos · POST com PDF multipart<br/>GET, PATCH, DELETE /api/curriculos/{id}<br/>GET /api/curriculos/{id}/arquivo<br/>GET /api/vagas · filtros de endereço e modalidade<br/>POST /api/vagas · registro em lote<br/>GET, PATCH, DELETE /api/vagas/{id}"]
     end
 
-    mcp["<b>POST /mcp</b><br/>server/discover · tools/list · tools/call<br/>Gerenciar conta, perfil, currículos e vagas"]
+    mcp["<b>POST /mcp</b><br/>server/discover · tools/list · tools/call<br/>curriculo_criar recebe o PDF pronto em Base64<br/>Gerenciar conta, perfil, currículos e vagas"]
     jwtApp -->|"Authorization: Bearer"| rotasRest
     jwtMcp -->|"Authorization: Bearer"| mcp
     autorizar{"JWT válido?<br/>Operação restrita ao titular do sub?"}
@@ -51,7 +51,8 @@ flowchart TB
     autorizar -->|Sim| servicos
     gerar -.->|"Grava hash e revogação"| mysql
     validarChave -.->|"Busca por hash"| mysql
-    servicos --> mysql & pdf
+    servicos --> mysql
+    servicos -->|"Grava o PDF recebido"| pdf
     saude -.->|"Verifica prontidão"| mysql
     servicos -->|"Vaga e currículo disponíveis no app"| candidatura
 
