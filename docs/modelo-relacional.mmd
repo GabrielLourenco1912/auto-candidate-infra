@@ -1,4 +1,5 @@
 erDiagram
+    USUARIO ||..o{ API_KEY : "guarda histórico"
     USUARIO ||..o| PERFIL_CV : possui
     PERFIL_CV ||..o{ ITEM_PERFIL : "reúne"
     ITEM_PERFIL ||--o| HABILIDADE : detalha
@@ -13,9 +14,17 @@ erDiagram
     PERFIL_CV ||..o{ CURRICULO : guarda
     USUARIO ||..o{ VAGA : salva
     CURRICULO ||..o{ VAGA : "é indicado para"
+    VAGA ||..o{ VAGA_REQUISITO : "reúne"
 
     USUARIO {
         ulid ulid PK
+    }
+    API_KEY {
+        ulid id PK
+        ulid user_id FK
+        texto key_hash UK "SHA-256 hexadecimal"
+        instante created_at
+        instante revoked_at "Nulo para a única chave ativa"
     }
     PERFIL_CV {
         ulid usuario_id PK, FK
@@ -28,7 +37,7 @@ erDiagram
     ITEM_PERFIL {
         ulid id PK
         ulid perfil_usuario_id FK
-        texto tipo
+        enum tipo "HABILIDADE, EXPERIENCIA, FORMACAO, PROJETO, CERTIFICACAO, IDIOMA"
     }
     HABILIDADE {
         ulid item_perfil_id PK, FK
@@ -94,15 +103,22 @@ erDiagram
         texto url_origem
         data publicada_em "Obrigatória"
         data encerra_em "Opcional"
-        texto modalidade
+        texto endereco "Cidade - UF"
+        enum modalidade "PRESENCIAL, HIBRIDO, REMOTO"
         texto descricao
-        texto requisitos
         inteiro score_compatibilidade "0 a 100 com base no perfil"
         inteiro score_chance_entrevista "Estimativa de 0 a 100"
     }
+    VAGA_REQUISITO {
+        ulid id PK
+        ulid vaga_id FK
+        inteiro posicao "Ordem na lista"
+        texto descricao
+    }
 
     %% Cada item do perfil possui um registro de detalhe compatível com seu tipo.
-    %% Cada geração salva um arquivo próprio. Objetivo e descrição apoiam a escolha de reutilizar um arquivo ou gerar outro.
+    %% Um usuário pode guardar várias API_KEY no histórico.
+    %% Cada geração salva um arquivo próprio. Uma atualização pode substituir o arquivo do registro escolhido.
     %% Os scores são preenchidos após a análise da vaga.
     %% O currículo indicado pertence à mesma conta da vaga e pode ser indicado para várias vagas.
     %% Experiências e habilidades associadas pertencem à mesma conta.

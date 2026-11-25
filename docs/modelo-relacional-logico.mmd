@@ -1,11 +1,13 @@
 erDiagram
     direction LR
 
+    users ||..o{ api_keys : user_id
     users ||--o| perfil_cv : usuario_id
     perfil_cv ||..o{ item_perfil : perfil_usuario_id
     perfil_cv ||..o{ curriculo : perfil_usuario_id
     users ||..o{ vaga : usuario_id
     curriculo ||..o{ vaga : "FK composta da indicação"
+    vaga ||..o{ vaga_requisito : vaga_id
 
     item_perfil ||--o| habilidade : item_perfil_id
     item_perfil ||--o| experiencia : item_perfil_id
@@ -22,6 +24,13 @@ erDiagram
     users {
         varchar(26) ulid PK "ULID da conta"
     }
+    api_keys {
+        varchar(26) id PK
+        varchar(26) user_id FK "NOT NULL, 1ª no índice"
+        varchar(64) key_hash UK "NOT NULL, SHA-256 hexadecimal"
+        timestamp(6) created_at "NOT NULL, UTC"
+        timestamp(6) revoked_at "NULL para a única chave ativa, 2ª no índice"
+    }
     perfil_cv {
         varchar(26) usuario_id PK, FK
         varchar(150) nome "NOT NULL"
@@ -33,7 +42,7 @@ erDiagram
     item_perfil {
         varchar(26) id PK
         varchar(26) perfil_usuario_id FK "NOT NULL, UNIQUE com id, 1ª no índice"
-        varchar(20) tipo "NOT NULL, tipo do detalhe, 2ª no índice"
+        varchar(20) tipo "NOT NULL, CHECK do enum TipoItem, 2ª no índice"
     }
     habilidade {
         varchar(26) item_perfil_id PK, FK
@@ -86,6 +95,7 @@ erDiagram
         varchar(26) id PK
         varchar(26) perfil_usuario_id FK "NOT NULL, UNIQUE com id, 1ª no índice"
         varchar(1024) url_arquivo "NOT NULL"
+        varchar(26) arquivo_id "NOT NULL, ULID interno do PDF atual"
         varchar(255) nome_arquivo "NOT NULL"
         varchar(255) objetivo "NOT NULL"
         text descricao "NOT NULL"
@@ -93,30 +103,43 @@ erDiagram
     }
     vaga {
         varchar(26) id PK
-        varchar(26) usuario_id FK "NOT NULL, parte da FK para curriculo, 1ª no índice"
+        varchar(26) usuario_id FK "NOT NULL, parte da FK para curriculo, 1ª nos índices"
         varchar(26) id_curriculo_indicado FK "NOT NULL, FK composta com usuario_id"
         varchar(150) cargo "NOT NULL"
         varchar(150) empresa "NOT NULL"
         varchar(2048) url_origem "NOT NULL"
         date publicada_em "NOT NULL"
         date encerra_em "NULL, >= publicada_em"
-        varchar(50) modalidade "NULL"
+        varchar(255) endereco "NULL, Cidade - UF"
+        varchar(50) modalidade "NULL, CHECK do enum ModalidadeVaga, 2ª no índice de modalidade"
         text descricao "NOT NULL"
-        text requisitos "NULL"
         tinyint score_compatibilidade "UNSIGNED, NULL, 0 a 100, 2ª no índice DESC"
         tinyint score_chance_entrevista "UNSIGNED, NULL, 0 a 100, 3ª no índice DESC"
     }
+    vaga_requisito {
+        varchar(26) id PK
+        varchar(26) vaga_id FK "NOT NULL, 1ª no índice"
+        integer posicao "NOT NULL, >= 0, 2ª no índice"
+        text descricao "NOT NULL"
+    }
 
     %% Os identificadores VARCHAR(26) armazenam ULIDs.
+    %% O backend serializa criação, revogação e rotação de api_keys pela linha de users.
     %% UNIQUE (perfil_usuario_id, id) em item_perfil e curriculo.
+    %% CHECK item_perfil.tipo IN (HABILIDADE, EXPERIENCIA, FORMACAO, PROJETO, CERTIFICACAO, IDIOMA).
     %% PK experiencia_habilidade (experiencia_id, habilidade_id).
     %% FK experiencia_habilidade (perfil_usuario_id, experiencia_id) -> item_perfil (perfil_usuario_id, id).
     %% FK experiencia_habilidade (perfil_usuario_id, habilidade_id) -> item_perfil (perfil_usuario_id, id).
     %% FK vaga (usuario_id, id_curriculo_indicado) -> curriculo (perfil_usuario_id, id).
+    %% CHECK vaga.modalidade IN (PRESENCIAL, HIBRIDO, REMOTO).
+    %% FK vaga_requisito.vaga_id -> vaga.id ON DELETE CASCADE.
 
     %% Cada posição indicada nas colunas pertence ao índice composto sugerido para aquela tabela.
+    %% CREATE INDEX idx_api_keys_user_active ON api_keys (user_id, revoked_at)
     %% CREATE INDEX idx_item_perfil_tipo ON item_perfil (perfil_usuario_id, tipo)
     %% CREATE INDEX idx_curriculo_historico ON curriculo (perfil_usuario_id, criado_em DESC)
     %% CREATE INDEX idx_vaga_ranking ON vaga (usuario_id, score_compatibilidade DESC, score_chance_entrevista DESC)
+    %% CREATE INDEX idx_vaga_modalidade ON vaga (usuario_id, modalidade)
+    %% CREATE INDEX idx_vaga_requisito_posicao ON vaga_requisito (vaga_id, posicao)
     %% O ranking ordena por compatibilidade e usa a chance de entrevista como desempate.
     %% PK e UNIQUE já definem índices. O InnoDB cria um índice para a FK quando falta um compatível.

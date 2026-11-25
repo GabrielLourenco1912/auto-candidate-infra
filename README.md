@@ -23,7 +23,7 @@ O repositório raiz gerencia o ambiente com Docker Compose. O código das aplica
 
 Para usar um SMTP externo, configure `MAIL_HOST`, `MAIL_PORT`, `MAIL_FROM` e as opções de autenticação e TLS do servidor no `.env`. Suba os serviços com `docker compose up --build --wait`. Em uma implantação HTTPS, defina `REFRESH_COOKIE_SECURE=true` e configure `CORS_ALLOWED_ORIGINS` com as origens da aplicação web.
 
-Veja as rotas REST, as ferramentas MCP e a configuração do host autorizado. [Arquitetura do backend](docs/arquitetura-backend.md) · [Guia de configuração](backend/README.md)
+O endpoint MCP usa a mesma entrada do backend. Configure `MCP_ALLOWED_HOSTS` com as autoridades HTTP atendidas pelo MCP em uma implantação pública. [Arquitetura do MVP](docs/arquitetura-backend.md) · [Guia do backend](backend/README.md)
 
 ## Submódulos
 

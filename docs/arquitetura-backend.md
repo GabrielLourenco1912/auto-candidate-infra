@@ -1,70 +1,89 @@
-# Arquitetura do backend
+# Arquitetura do backend para o MVP
 
-O backend reúne a API REST, o servidor OAuth do Spring Security e o adaptador MCP no Spring Boot. REST e MCP chamam os mesmos serviços de perfil, currículos e vagas. O Flyway migra o esquema MySQL, e o JPA valida os mapeamentos com `ddl-auto: validate`. Os PDFs ficam em um volume local e são servidos por uma rota autenticada. [Fluxograma](fluxograma-backend.mmd) · [Casos de uso](diagrama-casos-de-uso.mmd) · [Modelo relacional](modelo-relacional.md)
+O MVP reúne a API REST e o endpoint MCP no mesmo backend Spring Boot. Ambos usam o JWT da conta e chamam os mesmos serviços. O MySQL guarda os dados, o Flyway aplica as migrações e o JPA valida o esquema com `ddl-auto: validate`. Os PDFs ficam em um volume local. [Fluxograma](fluxograma-backend.mmd) · [Casos de uso](diagrama-casos-de-uso.mmd) · [Modelo relacional](modelo-relacional.md)
 
-## Autenticação e autorização
+## API Key e sessão MCP
 
-- **REST.** Next.js e Flutter usam o fluxo atual de senha, código por e-mail e JWT. O backend obtém o ULID da conta do `sub` validado. Leituras e gravações usam esse titular nas consultas e nas chaves compostas. Um ID enviado no corpo ou na URL identifica o registro, enquanto o token determina a conta que pode acessá-lo. [Autenticação existente](../backend/README.md)
-- **Identidade do MCP.** Cadastre um único `client_id` confidencial para o host que executa o modelo aprovado. O host guarda a chave privada do certificado e os tokens, e restringe a execução ao modelo configurado. O backend verifica a identidade do host por mTLS. Cada conta pode autorizar um vínculo ativo com os escopos aprovados no navegador. [Autorização MCP](https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization) · [OAuth com mTLS](https://www.rfc-editor.org/rfc/rfc8705.html)
-- **Consentimento.** Use Authorization Code com PKCE S256, `redirect_uri` cadastrada e validação de `state` e `iss` no retorno ao host. A sessão web do OAuth reaproveita a validação de senha e código por e-mail, com cookie seguro e proteção CSRF. O host troca o código por tokens autenticando-se por `tls_client_auth`. O parâmetro `resource` no consentimento e na troca de tokens identifica a URL canônica de `/mcp`. [Autorização MCP](https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization) · [Práticas atuais de OAuth](https://www.rfc-editor.org/rfc/rfc9700.html)
-- **Cada chamada MCP.** O JWT de acesso dura 10 minutos e usa chave de assinatura própria. Ele carrega o ULID do usuário no `sub`, a URL de `/mcp` no `aud` e a impressão do certificado em `cnf.x5t#S256`. O backend valida a assinatura, o emissor, o recurso, a validade, o `client_id` e a correspondência com o certificado da conexão. Confere ainda o estado da conta, do token e da concessão antes de aplicar o escopo da ferramenta. A renovação exige mTLS e gira o refresh token. Revogar o vínculo pelo REST encerra o acesso e a renovação. [Spring Security, tokens vinculados a certificado](https://docs.spring.io/spring-security/reference/7.0/servlet/oauth2/authorization-server/configuration-model.html)
+O usuário entra pelo fluxo atual de senha e código por e-mail. Com o JWT da sessão, pode gerenciar a API Key da sua conta. A relação `users` → `api_keys` guarda o histórico de chaves. Uma chave está ativa quando `revoked_at IS NULL`.
 
-As entradas `api` e `mcp` levam à mesma aplicação. `api` serve REST e o fluxo de navegador em HTTPS. `mcp` exige o certificado do cliente cadastrado e atende as chamadas entre servidores. O metadata OAuth anuncia os aliases mTLS de token e revogação. Com um proxy na frente, o listener `mcp` recebe passagem de TLS para ler o certificado da conexão. Adicione `docker/compose.mcp.yaml` ao Compose para ativar a integração. [Guia de configuração](../backend/README.md) · [Aliases mTLS e terminação TLS](https://www.rfc-editor.org/rfc/rfc8705.html)
+| Rota | Operação | Resposta |
+| --- | --- | --- |
+| `POST /api/api-keys` | Criar uma chave para o usuário do JWT. | `201` com `data.apiKey`. Se já houver uma chave ativa, `409`. |
+| `DELETE /api/api-keys/active` | Revogar a chave ativa da própria conta. | `204`. |
+| `POST /api/api-keys/rotate` | Revogar a chave ativa e gerar outra na mesma transação. | `200` com `data.apiKey`. Sem chave ativa, `409`. |
+| `POST /api/auth/api-key` | Receber `apiKey` em JSON e autenticar o host da integração. | `200` com `data.token` e `data.expiresAt`. Chave inválida ou revogada recebe `401`. |
 
-## Endpoints REST na entrada `api`
+1. **Criação.** O backend bloqueia o registro da conta durante a transação e verifica se há chave ativa. Gera 32 bytes aleatórios com `SecureRandom` e codifica em Base64URL sem padding. Calcula o SHA-256 dessa representação em UTF-8 e consulta se o hash já existe antes de persistir. Uma colisão na consulta ou na inserção exige gerar outro valor. O banco persiste o hash hexadecimal com `UNIQUE (key_hash)`. Revogar e rotacionar usam o mesmo bloqueio da conta.
+2. **Entrega.** O valor original é retornado uma única vez, na criação ou rotação, via HTTPS e com `Cache-Control: no-store`. O host guarda a chave como segredo. O backend persiste a representação por hash e evita registrar a chave nos logs.
+3. **Troca.** O host envia `{"apiKey":"…"}` ao endpoint de autenticação. O backend calcula o hash, localiza a conta e, sob o mesmo bloqueio, confere se ela está apta e se a chave continua ativa antes de emitir o JWT. A emissão reaproveita o emissor, a assinatura, o `sub`, o `token_version` e a validade padrão de **15 minutos** usados pelos demais clientes. O host renova o acesso repetindo a troca com a mesma chave ativa.
+4. **Revogação.** Revogar ou rotacionar impede novas emissões com a chave anterior. Os JWTs já emitidos seguem sua expiração e as regras atuais de invalidação da conta.
+
+A geração aleatória, o SHA-256 e a busca por hash reaproveitam o mecanismo dos refresh tokens. O serviço da API Key também consulta colisões antes da inserção. [Serviço de tokens](../backend/src/main/java/dev/lourencogabriel/autocandidate/auth/service/TokenService.java) · [Serviço de API Key](../backend/src/main/java/dev/lourencogabriel/autocandidate/auth/service/ApiKeyService.java)
+
+## Autorização compartilhada
+
+As rotas REST protegidas e `POST /mcp` recebem `Authorization: Bearer <jwt>`. O backend verifica a assinatura, o emissor, a expiração e o estado da conta. O `sub` validado define o titular de cada leitura, criação, atualização e remoção, inclusive na gestão da chave. IDs enviados pela API ou nas chamadas MCP selecionam registros dentro dessa conta. A regra usa apenas a titularidade do recurso, sem escopos específicos no JWT.
+
+Em `POST /mcp`, o host usa `server/discover` para conhecer o servidor, `tools/list` para listar o catálogo e `tools/call` para executar ferramentas. São métodos JSON-RPC do mesmo endpoint Streamable HTTP. O host faz a troca da API Key antes de consultar o catálogo. Escopos podem ser acrescentados se surgirem permissões mais granulares, preservando a troca de chave por JWT.
+
+## Rotas existentes de entrada
 
 | Rota | Uso |
 | --- | --- |
 | `GET /health`, `GET /health/ready` | Saúde do processo e prontidão do banco. |
-| `POST /api/auth/register`, `POST /api/auth/login`, `POST /api/auth/challenge/verify` | Cadastro, login e confirmação por e-mail. |
-| `POST /api/auth/refresh`, `POST /api/auth/logout` | Renovar e encerrar a sessão REST. |
-| `POST /api/auth/forgot-password`, `POST /api/auth/reset-password` | Recuperar a senha. |
-| `GET, PUT /api/users/{id}` | Consultar e atualizar o nome da própria conta. Aceita `me` como ID. |
-| `GET, PUT /api/perfil-cv` | Consultar, criar ou atualizar o perfil da conta. |
-| `GET, POST /api/perfil-cv/itens` | Listar e criar itens do perfil por tipo. |
-| `GET, PUT, DELETE /api/perfil-cv/itens/{id}` | Consultar, editar e excluir um item. |
-| `GET, PUT /api/perfil-cv/experiencias/{id}/habilidades` | Consultar e substituir as habilidades ligadas à experiência. |
-| `GET, POST /api/curriculos` | Listar o histórico e gerar um PDF com dados do próprio perfil. |
-| `GET, PATCH, DELETE /api/curriculos/{id}` | Consultar, editar metadados ou excluir um currículo. |
-| `GET /api/curriculos/{id}/arquivo` | Baixar o PDF após verificar a titularidade. |
-| `GET /api/vagas/busca` | Pesquisar anúncios nos conectores configurados. |
-| `GET, POST /api/vagas` | Listar vagas da conta e registrar uma vaga com currículo indicado. |
-| `GET, PATCH, DELETE /api/vagas/{id}` | Consultar, atualizar e excluir uma vaga da conta. |
-| `GET, DELETE /api/integracao-mcp` | Consultar escopos concedidos e revogar o vínculo MCP da conta. |
+| `POST /api/auth/register`, `POST /api/auth/login`, `POST /api/auth/challenge/verify` | Cadastro, login e confirmação por código. |
+| `POST /api/auth/refresh`, `POST /api/auth/logout` | Renovação e logout dos clientes web e mobile. |
+| `POST /api/auth/forgot-password`, `POST /api/auth/reset-password` | Recuperação de senha. |
 
-A listagem de vagas pode filtrar por publicação, encerramento e scores. O backend gera a chave do arquivo e registra os metadados após gravar o PDF no volume. Excluir um currículo indicado por uma vaga retorna `409` até a indicação ser substituída.
+## Rotas de recursos e ferramentas do MCP
 
-## Endpoints OAuth e MCP
-
-| Entrada | Rota | Uso |
+| Rota REST | Ferramentas MCP equivalentes | Operação |
 | --- | --- | --- |
-| `api` | `GET /.well-known/oauth-authorization-server` | Metadata do emissor, PKCE e aliases mTLS. |
-| `api` | `GET /oauth2/jwks` | Chaves públicas do emissor OAuth. |
-| `api` | `GET, POST /oauth2/authorize` | Iniciar a autorização e receber a decisão de consentimento. |
-| `api` | `GET, POST /oauth2/login` | Exibir login e validar credenciais da conta. |
-| `api` | `POST /oauth2/login/verify` | Confirmar o código e abrir a sessão web do OAuth. |
-| `api` | `GET /oauth2/consent` | Mostrar o cliente cadastrado e os escopos solicitados. |
-| `mcp` | `GET /.well-known/oauth-protected-resource/mcp` | Informar a URL do recurso e seu emissor. |
-| `mcp` | `POST /oauth2/token` | Trocar código ou refresh token com mTLS. |
-| `mcp` | `POST /oauth2/revoke` | Revogar token do cliente autenticado. |
-| `mcp` | `POST /mcp` | JSON-RPC por Streamable HTTP, revisão `2026-07-28`. |
+| `GET`, `PUT /api/users/{id}` | `conta_obter`, `conta_atualizar` | Consultar a conta ou atualizar o nome. A rota aceita `me`. |
+| `GET`, `PUT`, `DELETE /api/perfil-cv` | `perfil_obter`, `perfil_salvar`, `perfil_excluir` | Consultar, criar, atualizar ou remover o perfil. |
+| `GET`, `POST /api/perfil-cv/itens` | `itens_perfil_listar`, `item_perfil_criar` | Listar ou cadastrar habilidades, experiências, formações, projetos, certificações e idiomas. |
+| `GET`, `PUT`, `DELETE /api/perfil-cv/itens/{id}` | `item_perfil_obter`, `item_perfil_atualizar`, `item_perfil_excluir` | Consultar, editar ou remover um item. |
+| `GET`, `PUT /api/perfil-cv/experiencias/{id}/habilidades` | `experiencia_habilidades_listar`, `experiencia_habilidades_substituir` | Consultar ou substituir habilidades associadas a uma experiência. |
+| `GET`, `POST /api/curriculos` | `curriculos_listar`, `curriculo_gerar` | Consultar o histórico ou salvar um novo PDF. |
+| `GET`, `PATCH`, `DELETE /api/curriculos/{id}` | `curriculo_obter`, `curriculo_atualizar`, `curriculo_excluir` | Consultar, editar metadados, substituir o PDF ou excluir o registro. |
+| `GET /api/curriculos/{id}/arquivo` | `curriculo_baixar` | Obter o PDF após validar a titularidade. |
+| `GET`, `POST /api/vagas` | `vagas_listar`, `vaga_registrar` | Listar vagas com filtros ou registrar um lote com currículo indicado em cada vaga. |
+| `GET`, `PATCH`, `DELETE /api/vagas/{id}` | `vaga_obter`, `vaga_atualizar`, `vaga_excluir` | Consultar, editar ou remover uma vaga salva. |
 
-`POST /mcp` recebe `server/discover`, `tools/list` e `tools/call` com `Authorization: Bearer`. Cada requisição leva os metadados da revisão MCP e o servidor valida o `Origin` quando presente. Um token ausente ou inválido recebe `401` com o desafio que aponta para o metadata do recurso. Escopo insuficiente recebe `403`. [Transporte Streamable HTTP](https://modelcontextprotocol.io/specification/2026-07-28/basic/transports/streamable-http) · [Autorização MCP](https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization)
+### Tipos de item no catálogo MCP
 
-| Ferramenta MCP | Escopo | Uso |
-| --- | --- | --- |
-| `perfil_obter` | `perfil:ler` | Ler o contexto profissional e os IDs dos itens do perfil. |
-| `vagas_buscar` | `vaga:buscar` | Pesquisar anúncios nas fontes configuradas com filtros estruturados. |
-| `vagas_listar` | `vaga:ler` | Consultar as vagas salvas da conta. |
-| `curriculos_listar` | `curriculo:ler` | Ler ID, objetivo e descrição para decidir sobre reúso. |
-| `curriculo_gerar` | `curriculo:gerar` | Gerar PDF usando itens validados do perfil e retornar seu ID. |
-| `vaga_registrar` | `vaga:registrar` | Gravar anúncio, datas, scores e currículo indicado da conta. |
+O catálogo retornado por `tools/list` explicita `tipo` na descrição e no `inputSchema` das ferramentas. O campo usa os códigos do enum `TipoItem` do backend, em maiúsculas e sem acentos. O trecho abaixo define essa propriedade.
 
-O catálogo mostra ferramentas compatíveis com os escopos concedidos. Cada execução também valida escopo, argumentos e propriedade dos registros. A busca usa conectores configurados no servidor. Geração e registro recebem uma chave de idempotência por conta e operação para tratar reenvios. A auditoria registra a conta, o cliente, a operação e o resultado.
+```json
+{
+  "type": "string",
+  "enum": ["HABILIDADE", "EXPERIENCIA", "FORMACAO", "PROJETO", "CERTIFICACAO", "IDIOMA"],
+  "description": "Use HABILIDADE para competências, EXPERIENCIA para atuação profissional, FORMACAO para estudos, PROJETO para projetos, CERTIFICACAO para credenciais e IDIOMA para idiomas."
+}
+```
+
+- `itens_perfil_listar` aceita `tipo` como filtro opcional. Omitir o filtro lista todos os tipos.
+- `item_perfil_criar` e `item_perfil_atualizar` exigem `tipo` e descrevem a estrutura de `dados` para cada valor. Por exemplo, `{"tipo":"HABILIDADE","dados":{"nome":"Java"}}` cria uma habilidade. Na atualização, use o tipo do item retornado pela consulta.
+
+### Lotes e filtros de vagas
+
+`POST /api/vagas` recebe um array JSON com uma ou mais vagas e retorna `201` com a lista em `data`, na ordem recebida. A ferramenta `vaga_registrar` recebe o array no argumento `vagas`, junto de uma `chave_idempotencia` para todo o lote. O resultado MCP devolve a lista em `structuredContent.vagas`. O backend valida o lote e grava todas as vagas na mesma transação.
+
+Cada vaga aceita `requisitos` como uma lista ordenada de textos. O `PATCH` substitui a lista quando esse campo é enviado. Uma lista vazia remove os requisitos. Para `endereco`, a descrição do MCP orienta `Cidade - UF`, como `São Paulo - SP`. O endereço é opcional, inclusive para vagas remotas. `modalidade` aceita `PRESENCIAL`, `HIBRIDO` ou `REMOTO` para home office.
+
+Use `endereco` e `modalidade` como parâmetros de `GET /api/vagas` ou no objeto `filtros` de `vagas_listar`. Os filtros podem ser combinados. O endereço usa a localidade completa e ignora diferenças entre maiúsculas e minúsculas.
+
+## Papel do modelo e do backend
+
+- **Perfil.** O modelo lê os dados profissionais, identifica lacunas e sugere melhorias. As alterações são executadas com as ferramentas de perfil. Se houver currículos associados, a exclusão do perfil retorna `409`. Quando permitida, remove o perfil, seus itens e vínculos na mesma operação.
+- **Currículos.** O modelo examina objetivo, descrição e, quando útil, o PDF salvo. Pode recomendar o reúso ou enviar a composição desejada por `tools/call`. Gerar cria um registro com novo ULID. Atualizar aceita metadados e uma lista `item_ids` opcional para recompor o PDF do mesmo registro. As vagas vinculadas passam a usar o arquivo atualizado. Excluir um currículo indicado retorna `409` até a vaga indicar outro currículo ou ser excluída.
+- **Vagas.** O modelo pesquisa nas fontes disponíveis no host, classifica e prioriza os anúncios. Estima a compatibilidade com o perfil e a chance de entrevista de 0 a 100. O backend recebe as vagas selecionadas via MCP e valida os requisitos, os scores, a publicação, o encerramento opcional e o `id_curriculo_indicado` obrigatório da mesma conta.
+
+`curriculo_gerar` e `vaga_registrar` usam `chave_idempotencia` para tratar reenvios. O modelo solicita toda persistência por `tools/call`. Os serviços do backend aplicam as validações e gravam os dados e arquivos.
 
 ## Caso de uso · selecionar uma vaga Java
 
-1. O host abre a autorização OAuth. O usuário confirma a identidade e os escopos de busca, leitura e registro. O host recebe os tokens pela conexão mTLS.
-2. O modelo usa `perfil_obter` e `vagas_buscar`, compara os requisitos do anúncio com o perfil e estima os dois scores de 0 a 100.
-3. Com `curriculos_listar`, o modelo escolhe um PDF salvo. Se precisar de uma nova composição e tiver o escopo concedido, usa `curriculo_gerar`. Em seguida, `vaga_registrar` grava `id_curriculo_indicado`, `publicada_em`, o encerramento quando informado e os scores.
-4. No aplicativo, o usuário consulta `GET /api/vagas`, baixa o PDF em `GET /api/curriculos/{id}/arquivo` e se candidata na URL do anúncio.
+1. O usuário entra no aplicativo, cria a API Key e configura o host do modelo. O host troca a chave por um JWT e chama `tools/list`.
+2. O modelo consulta o perfil, pesquisa anúncios nas suas fontes e calcula os scores. Quando precisa refinar o perfil, sugere ajustes e aplica os dados confirmados por meio das ferramentas de perfil.
+3. O modelo consulta `curriculos_listar` e escolhe entre reutilizar um arquivo, gerar um novo com `curriculo_gerar` ou editar um existente com `curriculo_atualizar`. Em seguida, envia as vagas selecionadas em um lote para `vaga_registrar`, com requisitos, datas, scores e currículo indicado por vaga.
+4. No aplicativo, o usuário consulta `GET /api/vagas`, baixa o PDF e se candidata pelo anúncio original.

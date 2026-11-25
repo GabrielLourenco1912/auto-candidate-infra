@@ -1,49 +1,40 @@
 flowchart LR
     usuario["«ator»<br/><b>Usuário</b><br/>Web ou mobile"]
-    hostMcp["«ator»<br/><b>Host MCP autorizado</b>"]
+    modelo["«ator»<br/><b>Modelo via host MCP</b>"]
 
-    subgraph sistema["Auto Candidate · backend"]
-        autenticar(["Autenticar-se"])
-        gerenciarPerfil(["Gerenciar perfil e itens"])
-        gerenciarAcesso(["Autorizar ou revogar acesso MCP"])
-        consultarPerfil(["Consultar dados profissionais"])
-        pesquisarVagas(["Pesquisar vagas"])
-        consultarVagas(["Consultar vagas salvas"])
-        registrarVaga(["Registrar vaga"])
-        indicarCurriculo(["Indicar currículo da própria conta"])
-        consultarCurriculos(["Consultar histórico de currículos"])
-        gerarCurriculo(["Gerar currículo em PDF"])
-        baixarCurriculo(["Baixar currículo"])
+    subgraph sistema["Auto Candidate · backend do MVP"]
+        autenticar(["Entrar com senha e código"])
+        gerenciarChave(["Criar, revogar ou rotacionar API Key"])
+        trocarChave(["Trocar API Key por JWT"])
+        listarFerramentas(["Consultar catálogo MCP"])
+        gerenciarConta(["Consultar ou editar a própria conta"])
+        gerenciarPerfil(["Gerenciar perfil, itens e vínculos"])
+        gerenciarCurriculos(["Consultar, gerar, editar, baixar<br/>ou excluir currículos"])
+        gerenciarVagas(["Consultar, filtrar, editar<br/>ou excluir vagas"])
+        registrarVaga(["Registrar lote de vagas"])
+        indicarCurriculo(["Indicar currículo da conta por vaga"])
 
         registrarVaga -.->|"«include»"| indicarCurriculo
-        gerarCurriculo -.->|"«extend» · quando precisar de um novo arquivo"| indicarCurriculo
     end
 
-    portaisVagas["«ator externo»<br/><b>Portais de vagas</b>"]
+    fontes["«externo»<br/><b>Fontes e portais de vagas</b>"]
+    pesquisar(["Pesquisar, classificar<br/>e priorizar anúncios"])
+    candidatar(["Enviar candidatura"])
 
-    usuario --- autenticar
-    usuario --- gerenciarPerfil
-    usuario --- gerenciarAcesso
-    usuario --- pesquisarVagas
-    usuario --- consultarVagas
-    usuario --- registrarVaga
-    usuario --- consultarCurriculos
-    usuario --- gerarCurriculo
-    usuario --- baixarCurriculo
-
-    hostMcp --- consultarPerfil
-    hostMcp --- pesquisarVagas
-    hostMcp --- consultarVagas
-    hostMcp --- registrarVaga
-    hostMcp --- consultarCurriculos
-    hostMcp --- gerarCurriculo
-
-    pesquisarVagas --- portaisVagas
-    usuario -.->|"Candidatura manual"| portaisVagas
+    usuario --- autenticar & gerenciarChave
+    usuario --- gerenciarConta & gerenciarPerfil & gerenciarCurriculos & gerenciarVagas & registrarVaga
+    modelo --- trocarChave & listarFerramentas
+    modelo --- gerenciarConta & gerenciarPerfil & gerenciarCurriculos & gerenciarVagas & registrarVaga
+    modelo --- pesquisar
+    pesquisar --- fontes
+    usuario --- candidatar
+    candidatar --- fontes
 
     classDef ator fill:#e0f2fe,stroke:#0369a1,color:#0c4a6e
+    classDef sessao fill:#f3e8ff,stroke:#7e22ce,color:#3b0764
     classDef caso fill:#dcfce7,stroke:#15803d,color:#14532d
     classDef externo fill:#fef3c7,stroke:#b45309,color:#78350f
-    class usuario,hostMcp ator
-    class autenticar,gerenciarPerfil,gerenciarAcesso,consultarPerfil,pesquisarVagas,consultarVagas,registrarVaga,indicarCurriculo,consultarCurriculos,gerarCurriculo,baixarCurriculo caso
-    class portaisVagas externo
+    class usuario,modelo ator
+    class autenticar,gerenciarChave,trocarChave,listarFerramentas sessao
+    class gerenciarConta,gerenciarPerfil,gerenciarCurriculos,gerenciarVagas,registrarVaga,indicarCurriculo caso
+    class fontes,pesquisar,candidatar externo

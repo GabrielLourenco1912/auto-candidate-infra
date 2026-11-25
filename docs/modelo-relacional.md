@@ -1,6 +1,6 @@
 # Modelo relacional
 
-O perfil reúne os dados reutilizáveis para montar currículos sob demanda. Cada documento salvo entra no histórico de arquivos, e cada vaga registrada indica exatamente um currículo desse histórico. [Diagrama entidade-relacionamento](modelo-relacional.mmd)
+O perfil reúne os dados reutilizáveis para montar currículos sob demanda. Cada currículo salvo entra no histórico de arquivos, e cada vaga registrada indica exatamente um currículo desse histórico. O MVP registra as chaves de integração por conta. [Diagrama entidade-relacionamento](modelo-relacional.mmd) · [Diagrama lógico](modelo-relacional-logico.mmd)
 
 ## Domínios
 
@@ -10,11 +10,25 @@ O perfil reúne os dados reutilizáveis para montar currículos sob demanda. Cad
 
 `PK` indica chave primária, `FK` indica chave estrangeira e `UNIQUE` indica unicidade. Na coluna **Nulo**, **Não** significa `NOT NULL`.
 
-## Conta e perfil
+## Conta e credenciais
 
 ### `users`
 
-O `USUARIO` do ER corresponde à tabela de autenticação existente. A coluna `users.ulid` é a chave primária usada nas referências das novas relações. [Esquema de autenticação](../backend/src/main/resources/db/migration/V1__authentication_schema.sql)
+O `USUARIO` do ER corresponde à tabela de autenticação existente. A coluna `users.ulid` é a chave primária usada nas referências das novas relações. [Esquema inicial do Flyway](../backend/src/main/resources/db/migration/V1__schema_inicial.sql)
+
+### `api_keys`
+
+| Coluna | Domínio | Nulo | Chave ou uso |
+| --- | --- | --- | --- |
+| `id` | `ULID` | Não | PK |
+| `user_id` | `ULID` | Não | FK para `users(ulid)` |
+| `key_hash` | `VARCHAR(64)` | Não | SHA-256 hexadecimal com `UNIQUE` para autenticação |
+| `created_at` | `TIMESTAMP(6)` | Não | Instante da criação |
+| `revoked_at` | `TIMESTAMP(6)` | Sim | Instante da revogação. `NULL` identifica a chave ativa. |
+
+Uma conta pode ter várias chaves no histórico. O backend permite apenas uma com `revoked_at IS NULL` e usa o índice composto `(user_id, revoked_at)` para localizá-la. Criação, revogação e rotação bloqueiam a linha da conta. Na rotação, a revogação e a inserção da nova chave são gravadas na mesma transação. [Fluxo de autenticação e rotas](arquitetura-backend.md#api-key-e-sessão-mcp)
+
+## Perfil
 
 ### `perfil_cv`
 
@@ -33,7 +47,9 @@ O `USUARIO` do ER corresponde à tabela de autenticação existente. A coluna `u
 | --- | --- | --- | --- |
 | `id` | `ULID` | Não | PK |
 | `perfil_usuario_id` | `ULID` | Não | FK para `perfil_cv(usuario_id)` |
-| `tipo` | `VARCHAR(20)` | Não | |
+| `tipo` | `VARCHAR(20)` com `CHECK` | Não | Código do enum Java `TipoItem`. Define a relação de detalhe. |
+
+O backend valida `tipo` pelo enum `TipoItem`. Cada valor corresponde a uma estrutura de dados do perfil. O tipo é definido na criação e deve ser informado com o mesmo valor na atualização. [Enum `TipoItem`](../backend/src/main/java/dev/lourencogabriel/autocandidate/perfil/model/TipoItem.java)
 
 - `UNIQUE (perfil_usuario_id, id)` permite referenciar o item junto com seu proprietário.
 - `CHECK (tipo IN ('HABILIDADE', 'EXPERIENCIA', 'FORMACAO', 'PROJETO', 'CERTIFICACAO', 'IDIOMA'))`.
@@ -126,12 +142,15 @@ As FKs para os detalhes garantem que os itens sejam uma experiência e uma habil
 | `id` | `ULID` | Não | PK |
 | `perfil_usuario_id` | `ULID` | Não | FK para `perfil_cv(usuario_id)` |
 | `url_arquivo` | `VARCHAR(1024)` | Não | Endereço do arquivo no armazenamento local |
+| `arquivo_id` | `ULID` | Não | Identificador interno do PDF que o registro serve |
 | `nome_arquivo` | `VARCHAR(255)` | Não | Nome de exibição do arquivo |
 | `objetivo` | `VARCHAR(255)` | Não | Cargo ou foco do currículo |
 | `descricao` | `TEXT` | Não | Resumo do conteúdo para avaliar o reúso |
 | `criado_em` | `TIMESTAMP(6)` | Não | Data e hora da inclusão no histórico |
 
 `UNIQUE (perfil_usuario_id, id)` permite que uma vaga referencie o currículo e seu proprietário na mesma chave.
+
+Uma nova geração insere um registro e grava um novo arquivo. A atualização grava o novo PDF antes de trocar `arquivo_id` e remove o anterior após o commit. Vagas vinculadas continuam apontando para aquele ULID e passam a usar o PDF atualizado.
 
 ### `vaga`
 
@@ -145,17 +164,29 @@ As FKs para os detalhes garantem que os itens sejam uma experiência e uma habil
 | `url_origem` | `VARCHAR(2048)` | Não | Endereço do anúncio para candidatura manual |
 | `publicada_em` | `DATE` | Não | Data de publicação do anúncio |
 | `encerra_em` | `DATE` | Sim | Data de encerramento informada no anúncio |
-| `modalidade` | `VARCHAR(50)` | Sim | Modalidade de trabalho |
+| `endereco` | `VARCHAR(255)` | Sim | Localidade no formato `Cidade - UF` |
+| `modalidade` | `VARCHAR(50)` com `CHECK` | Sim | Enum `ModalidadeVaga` com `PRESENCIAL`, `HIBRIDO` e `REMOTO` |
 | `descricao` | `TEXT` | Não | Descrição do anúncio |
-| `requisitos` | `TEXT` | Sim | Requisitos identificados na descrição |
 | `score_compatibilidade` | `SCORE` | Sim | Aderência ao perfil |
 | `score_chance_entrevista` | `SCORE` | Sim | Estimativa de avanço para entrevista |
 
 - `FK (usuario_id, id_curriculo_indicado) → curriculo(perfil_usuario_id, id)`. Cada vaga aponta para um currículo da mesma conta. Um currículo pode ser indicado para várias vagas.
 - `CHECK (encerra_em IS NULL OR encerra_em >= publicada_em)`.
+- O índice composto `(usuario_id, modalidade)` apoia o filtro de modalidade dentro da conta.
 - `CHECK (score_compatibilidade BETWEEN 0 AND 100)`.
 - `CHECK (score_chance_entrevista BETWEEN 0 AND 100)`.
 
-## Registro de uma vaga
+### `vaga_requisito`
 
-A pesquisa fornece os dados do anúncio para avaliar a compatibilidade e estimar a chance de entrevista. A indicação compara a vaga com o objetivo e a descrição dos currículos salvos do usuário. Quando o perfil sustenta uma nova composição, o documento gerado ganha seu próprio arquivo e registro em `curriculo`. A gravação da vaga usa o ULID do currículo selecionado ou recém-gerado, e a URL do anúncio permite que o usuário prossiga com a candidatura manual.
+| Coluna | Domínio | Nulo | Chave ou uso |
+| --- | --- | --- | --- |
+| `id` | `ULID` | Não | PK |
+| `vaga_id` | `ULID` | Não | FK para `vaga(id)` com exclusão em cascata |
+| `posicao` | `INTEGER` | Não | Ordem na lista, a partir de zero |
+| `descricao` | `TEXT` | Não | Texto de um requisito |
+
+Uma vaga pode ter zero ou mais requisitos. O índice `(vaga_id, posicao)` apoia a leitura da lista ordenada. As operações de leitura e gravação usam a titularidade da vaga.
+
+## Registro em lote
+
+O modelo pesquisa anúncios, estima a compatibilidade com o perfil e a chance de entrevista e compara as oportunidades com os currículos salvos. A ferramenta MCP registra o lote em uma transação. Cada vaga guarda os próprios requisitos, scores, datas e o ULID obrigatório do currículo indicado. O usuário prossegue com a candidatura pela URL do anúncio.

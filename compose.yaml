@@ -25,9 +25,7 @@ services:
       MAIL_PASSWORD: "${MAIL_PASSWORD:-}"
       MAIL_SMTP_AUTH: "${MAIL_SMTP_AUTH:-false}"
       MAIL_STARTTLS_ENABLED: "${MAIL_STARTTLS_ENABLED:-false}"
-      ADZUNA_APP_ID: "${ADZUNA_APP_ID:-}"
-      ADZUNA_APP_KEY: "${ADZUNA_APP_KEY:-}"
-      ADZUNA_PAIS: "${ADZUNA_PAIS:-br}"
+      MCP_ALLOWED_HOSTS: "${MCP_ALLOWED_HOSTS:-localhost:*,127.0.0.1:*}"
     ports:
       - "127.0.0.1:${BACKEND_PORT:-8080}:8080"
     volumes:

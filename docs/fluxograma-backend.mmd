@@ -1,58 +1,67 @@
 flowchart TB
-    usuario(["Usuário · Next.js ou Flutter"])
-    host(["Host MCP cadastrado<br/>Modelo aprovado · certificado do cliente"])
+    usuario(["Usuário · Web ou mobile"])
+    modelo(["Modelo · pesquisa, classificação e priorização"])
+    fontes["Fontes de vagas"]
+    host["Host MCP<br/>Guarda a API Key e renova o JWT"]
 
-    subgraph rest["API REST · HTTPS api"]
-        loginRest["<b>Sessão REST</b><br/>POST /api/auth/register<br/>POST /api/auth/login<br/>POST /api/auth/challenge/verify<br/>POST /api/auth/refresh<br/>POST /api/auth/logout<br/>POST /api/auth/forgot-password<br/>POST /api/auth/reset-password"]
-        jwtRest["JWT da conta<br/>sub identifica o titular"]
-        dadosRest["<b>Conta e perfil</b><br/>GET, PUT /api/users/{id}<br/>GET, PUT /api/perfil-cv<br/>GET, POST /api/perfil-cv/itens<br/>GET, PUT, DELETE /api/perfil-cv/itens/{id}<br/>GET, PUT /api/perfil-cv/experiencias/{id}/habilidades<br/><b>Currículos</b><br/>GET, POST /api/curriculos<br/>GET, PATCH, DELETE /api/curriculos/{id}<br/>GET /api/curriculos/{id}/arquivo<br/><b>Vagas</b><br/>GET /api/vagas/busca<br/>GET, POST /api/vagas<br/>GET, PATCH, DELETE /api/vagas/{id}"]
-        vinculo["<b>Vínculo com o modelo</b><br/>GET, DELETE /api/integracao-mcp"]
-        saude["<b>Saúde</b><br/>GET /health<br/>GET /health/ready"]
-
-        loginRest --> jwtRest
-        jwtRest --> dadosRest & vinculo
+    subgraph app["Sessão do aplicativo"]
+        login["<b>Entrada REST</b><br/>POST /api/auth/register · /api/auth/login<br/>POST /api/auth/challenge/verify<br/>POST /api/auth/refresh · /api/auth/logout<br/>POST /api/auth/forgot-password · /api/auth/reset-password"]
+        jwtApp["JWT da conta · 15 min"]
+        chaves["<b>Gerenciar a chave ativa</b><br/>POST /api/api-keys<br/>DELETE /api/api-keys/active<br/>POST /api/api-keys/rotate"]
+        gerar["<b>Uma chave ativa por usuário</b><br/>Criar · verificar chave ativa<br/>Revogar · preencher revoked_at<br/>Rotacionar · revogar e criar na mesma transação<br/>Ao gerar · SHA-256 e consulta de colisão"]
+        login --> jwtApp
+        jwtApp --> chaves --> gerar
     end
 
-    subgraph mcp["Integração MCP · OAuth e mTLS"]
-        descoberta["<b>Descoberta do recurso e do emissor</b><br/>mcp · GET /.well-known/oauth-protected-resource/mcp<br/>api · GET /.well-known/oauth-authorization-server<br/>api · GET /oauth2/jwks"]
-        consentimento["<b>Identidade e consentimento no navegador · api</b><br/>GET, POST /oauth2/authorize<br/>GET, POST /oauth2/login<br/>POST /oauth2/login/verify<br/>GET /oauth2/consent"]
-        token["<b>Tokens · mcp com certificado</b><br/>POST /oauth2/token<br/>POST /oauth2/revoke"]
-        chamada["<b>Ferramentas · POST /mcp</b><br/>server/discover · tools/list · tools/call"]
-        acesso{"Certificado, JWT, autorização<br/>e escopo válidos?"}
-        ferramentas["<b>Operações delegadas</b><br/>perfil_obter · vagas_buscar · vagas_listar<br/>curriculos_listar · curriculo_gerar · vaga_registrar"]
-        bloqueio["Acesso recusado<br/>Falha mTLS ou HTTP 401/403"]
-
-        descoberta --> consentimento
-        consentimento -->|"Código para o host · PKCE S256"| token
-        token -->|"Bearer de 10 min vinculado ao certificado"| chamada
-        chamada --> acesso
-        acesso -->|Sim| ferramentas
-        acesso -->|Não| bloqueio
+    subgraph integracao["Sessão MCP"]
+        troca["<b>POST /api/auth/api-key</b><br/>Receber API Key por HTTPS"]
+        validarChave{"Hash encontrado?<br/>Chave ativa e conta apta?"}
+        jwtMcp["Mesmo JWT da conta · 15 min"]
+        troca --> validarChave
+        validarChave -->|Sim| jwtMcp
     end
 
-    usuario --> loginRest
-    usuario -->|"Aprova escopos da própria conta"| consentimento
-    host --> descoberta
+    usuario --> login
+    gerar -->|"Usuário recebe a chave e configura o host"| host
+    modelo <-->|"Consulta anúncios"| fontes
+    modelo --- host
+    host -->|"Troca inicial e renovação"| troca
 
-    servicos["<b>Serviços do domínio</b><br/>Titularidade da conta · validação · indicação de currículo"]
-    mysql[("MySQL<br/>Contas, autorizações OAuth e dados do domínio")]
-    arquivos[("Volume local<br/>Arquivos PDF")]
-    fontes["Conectores de vagas<br/>Busca em fontes configuradas"]
-    candidatura(["Usuário abre o anúncio e se candidata"])
+    subgraph rotasRest["Rotas REST de recursos"]
+        direction LR
+        perfil["<b>Conta e perfil</b><br/>GET, PUT /api/users/{id}<br/>GET, PUT, DELETE /api/perfil-cv<br/>GET, POST /api/perfil-cv/itens<br/>GET, PUT, DELETE /api/perfil-cv/itens/{id}<br/>GET, PUT /api/perfil-cv/experiencias/{id}/habilidades"]
+        arquivosVagas["<b>Currículos e vagas</b><br/>GET, POST /api/curriculos<br/>GET, PATCH, DELETE /api/curriculos/{id}<br/>GET /api/curriculos/{id}/arquivo<br/>GET /api/vagas · filtros de endereço e modalidade<br/>POST /api/vagas · registro em lote<br/>GET, PATCH, DELETE /api/vagas/{id}"]
+    end
 
-    dadosRest & ferramentas --> servicos
-    vinculo -.->|"Consulta ou revoga"| mysql
-    token -.->|"Emite, renova ou revoga"| mysql
-    acesso -.->|"Confere autorização ativa"| mysql
+    mcp["<b>POST /mcp</b><br/>server/discover · tools/list · tools/call<br/>Gerenciar conta, perfil, currículos e vagas"]
+    jwtApp -->|"Authorization: Bearer"| rotasRest
+    jwtMcp -->|"Authorization: Bearer"| mcp
+    autorizar{"JWT válido?<br/>Operação restrita ao titular do sub?"}
+    rotasRest --> autorizar
+    mcp --> autorizar
+    recusar["Acesso recusado"]
+    validarChave -->|Não| recusar
+    autorizar -->|Não| recusar
+
+    servicos["Mesmos serviços do backend<br/>Validam e persistem dados da conta"]
+    mysql[("MySQL<br/>Hashes, estados de revogação e dados da conta")]
+    pdf[("Volume local<br/>PDFs do currículo")]
+    saude["GET /health · GET /health/ready"]
+    candidatura(["Usuário se candidata pelo anúncio"])
+    autorizar -->|Sim| servicos
+    gerar -.->|"Grava hash e revogação"| mysql
+    validarChave -.->|"Busca por hash"| mysql
+    servicos --> mysql & pdf
     saude -.->|"Verifica prontidão"| mysql
-    servicos --> mysql & arquivos & fontes
-    servicos -->|"Vaga e currículo disponíveis no aplicativo"| candidatura
+    servicos -->|"Vaga e currículo disponíveis no app"| candidatura
 
     classDef entrada fill:#e0f2fe,stroke:#0369a1,color:#0c4a6e
     classDef seguranca fill:#f3e8ff,stroke:#7e22ce,color:#3b0764
     classDef dominio fill:#dcfce7,stroke:#15803d,color:#14532d
+    classDef externo fill:#fef3c7,stroke:#b45309,color:#78350f
     classDef erro fill:#ffe4e6,stroke:#be123c,color:#881337
-    class usuario,host,dadosRest,vinculo,saude,candidatura entrada
-    class loginRest,jwtRest,descoberta,consentimento,token,chamada,acesso seguranca
-    class ferramentas,servicos,mysql,arquivos,fontes dominio
-    class bloqueio erro
+    class usuario,modelo,perfil,arquivosVagas,mcp,saude entrada
+    class login,jwtApp,chaves,gerar,host,troca,validarChave,jwtMcp,autorizar seguranca
+    class servicos,mysql,pdf dominio
+    class fontes,candidatura externo
+    class recusar erro
