@@ -161,6 +161,7 @@ O upload inicial insere o registro e grava o PDF recebido. A substituição grav
 | `id_curriculo_indicado` | `ULID` | **Não** | Parte da FK composta para `curriculo` |
 | `cargo` | `VARCHAR(150)` | Não | Título da vaga |
 | `empresa` | `VARCHAR(150)` | Não | Empresa anunciada |
+| `origem` | `VARCHAR(150)` | Sim | Nome da plataforma onde a vaga foi encontrada. `NULL` indica origem desconhecida |
 | `url_origem` | `VARCHAR(2048)` | Não | Endereço do anúncio para candidatura manual |
 | `publicada_em` | `DATE` | Não | Data de publicação do anúncio |
 | `encerra_em` | `DATE` | Sim | Data de encerramento informada no anúncio |
@@ -189,4 +190,4 @@ Uma vaga pode ter zero ou mais requisitos. O índice `(vaga_id, posicao)` apoia 
 
 ## Registro em lote
 
-O modelo pesquisa anúncios, estima a compatibilidade com o perfil e a chance de entrevista e compara as oportunidades com os currículos salvos. A ferramenta MCP registra o lote em uma transação. Cada vaga guarda os próprios requisitos, scores, datas e o ULID obrigatório do currículo indicado. O usuário prossegue com a candidatura pela URL do anúncio.
+O modelo pesquisa anúncios, estima a compatibilidade com o perfil e a chance de entrevista e compara as oportunidades com os currículos salvos. A ferramenta MCP registra o lote em uma transação. Cada vaga guarda a plataforma de origem, seus requisitos, scores, datas e o ULID obrigatório do currículo indicado. O usuário prossegue com a candidatura pela URL do anúncio.

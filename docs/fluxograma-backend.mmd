@@ -24,13 +24,13 @@ flowchart TB
     usuario --> login
     gerar -->|"Usuário recebe a chave e configura o host"| host
     modelo <-->|"Consulta anúncios"| fontes
-    modelo -->|"PDF pronto e dados da vaga"| host
+    modelo -->|"PDF pronto, plataforma e dados da vaga"| host
     host -->|"Troca inicial e renovação"| troca
 
     subgraph rotasRest["Rotas REST de recursos"]
         direction LR
         perfil["<b>Conta e perfil</b><br/>GET, PUT /api/users/{id}<br/>GET, PUT, DELETE /api/perfil-cv<br/>GET, POST /api/perfil-cv/itens<br/>GET, PUT, DELETE /api/perfil-cv/itens/{id}<br/>GET, PUT /api/perfil-cv/experiencias/{id}/habilidades"]
-        arquivosVagas["<b>Currículos e vagas</b><br/>GET /api/curriculos · POST com PDF multipart<br/>GET, PATCH, DELETE /api/curriculos/{id}<br/>GET /api/curriculos/{id}/arquivo<br/>GET /api/vagas · filtros de endereço e modalidade<br/>POST /api/vagas · registro em lote<br/>GET, PATCH, DELETE /api/vagas/{id}"]
+        arquivosVagas["<b>Currículos e vagas</b><br/>GET /api/curriculos · POST com PDF multipart<br/>GET, PATCH, DELETE /api/curriculos/{id}<br/>GET /api/curriculos/{id}/arquivo<br/>GET /api/vagas · filtros de origem, endereço e modalidade<br/>POST /api/vagas · registro em lote<br/>GET, PATCH, DELETE /api/vagas/{id}"]
     end
 
     mcp["<b>POST /mcp</b><br/>server/discover · tools/list · tools/call<br/>curriculo_criar recebe o PDF pronto em Base64<br/>Gerenciar conta, perfil, currículos e vagas"]

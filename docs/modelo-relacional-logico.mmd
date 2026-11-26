@@ -107,6 +107,7 @@ erDiagram
         varchar(26) id_curriculo_indicado FK "NOT NULL, FK composta com usuario_id"
         varchar(150) cargo "NOT NULL"
         varchar(150) empresa "NOT NULL"
+        varchar(150) origem "NULL, plataforma onde encontrou o anúncio"
         varchar(2048) url_origem "NOT NULL"
         date publicada_em "NOT NULL"
         date encerra_em "NULL, >= publicada_em"

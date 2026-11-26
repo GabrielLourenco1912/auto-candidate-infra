@@ -77,9 +77,11 @@ O catálogo retornado por `tools/list` explicita `tipo` na descrição e no `inp
 
 `POST /api/vagas` recebe um array JSON com uma ou mais vagas e retorna `201` com a lista em `data`, na ordem recebida. A ferramenta `vaga_registrar` recebe o array no argumento `vagas`, junto de uma `chave_idempotencia` para todo o lote. O resultado MCP devolve a lista em `structuredContent.vagas`. O backend valida o lote e grava todas as vagas na mesma transação.
 
+Informe em `origem` o nome da plataforma onde o anúncio foi encontrado, como `Gupy` ou `LinkedIn`. O campo aceita até 150 caracteres em uma linha. `url_origem` guarda o link obrigatório do anúncio. A plataforma aparece nas respostas quando preenchida. Se a origem for desconhecida, omita o campo e preencha depois pelo `PATCH /api/vagas/{id}` ou por `vaga_atualizar`.
+
 Cada vaga aceita `requisitos` como uma lista ordenada de textos. O `PATCH` substitui a lista quando esse campo é enviado. Uma lista vazia remove os requisitos. Para `endereco`, a descrição do MCP orienta `Cidade - UF`, como `São Paulo - SP`. O endereço é opcional, inclusive para vagas remotas. `modalidade` aceita `PRESENCIAL`, `HIBRIDO` ou `REMOTO` para home office.
 
-Use `endereco` e `modalidade` como parâmetros de `GET /api/vagas` ou no objeto `filtros` de `vagas_listar`. Os filtros podem ser combinados. O endereço usa a localidade completa e ignora diferenças entre maiúsculas e minúsculas.
+Use `origem`, `endereco` e `modalidade` como parâmetros de `GET /api/vagas` ou no objeto `filtros` de `vagas_listar`. Os filtros podem ser combinados. Para `origem` e `endereco`, use o nome completo da plataforma e a localidade completa, respectivamente. Ambas as comparações ignoram diferenças entre maiúsculas e minúsculas.
 
 ## Papel do modelo e do backend
 
@@ -93,5 +95,5 @@ Use `endereco` e `modalidade` como parâmetros de `GET /api/vagas` ou no objeto 
 
 1. O usuário entra no aplicativo, cria a API Key e configura o host do modelo. O host troca a chave por um JWT e chama `tools/list`.
 2. O modelo consulta o perfil, pesquisa anúncios nas suas fontes e calcula os scores. Quando precisa refinar o perfil, sugere ajustes e aplica os dados confirmados por meio das ferramentas de perfil.
-3. O modelo consulta `curriculos_listar` e escolhe entre reutilizar um arquivo ou produzir um PDF. Para um novo currículo, envia o arquivo pronto com `curriculo_criar`. Para substituir o PDF de um currículo salvo, usa `curriculo_atualizar`. Em seguida, registra as vagas selecionadas em um lote com requisitos, datas, scores e currículo indicado por vaga.
-4. No aplicativo, o usuário consulta `GET /api/vagas`, baixa o PDF e se candidata pelo anúncio original.
+3. O modelo consulta `curriculos_listar` e escolhe entre reutilizar um arquivo ou produzir um PDF. Para um novo currículo, envia o arquivo pronto com `curriculo_criar`. Para substituir o PDF de um currículo salvo, usa `curriculo_atualizar`. Em seguida, registra as vagas selecionadas em um lote com a plataforma de origem, requisitos, datas, scores e currículo indicado por vaga.
+4. No aplicativo, o usuário consulta as vagas com `GET /api/vagas`, pode filtrar pela plataforma, baixa o PDF e se candidata pelo anúncio original.
