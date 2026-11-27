@@ -1,9 +1,9 @@
 [submodule "backend"]
 	path = backend
-	url = ../auto-candidate-backend.git
+	url = git@github.com:GabrielLourenco1912/auto-candidate-back.git
 [submodule "web"]
 	path = web
-	url = ../auto-candidate-web.git
+	url = git@github.com:GabrielLourenco1912/auto-candidate-web.git
 [submodule "mobile"]
 	path = mobile
-	url = ../auto-candidate-mobile.git
+	url = git@github.com:GabrielLourenco1912/auto-candidate-mobile.git
