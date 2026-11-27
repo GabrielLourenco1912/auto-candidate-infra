@@ -1,0 +1,13 @@
+#!/bin/sh
+set -eu
+
+if ! jq -es '
+    def token: if type == "string" then test("\\S") else false end;
+    length == 1 and (.[0] | type == "object" and (
+        (.OPENAI_API_KEY | token) or
+        (.tokens | (.id_token | token) and (.access_token | token) and (.refresh_token | token))
+    ))
+' "$1" >/dev/null 2>&1; then
+    echo 'O auth.json precisa ter uma chave OpenAI ou os tokens de um login do Codex.' >&2
+    exit 1
+fi

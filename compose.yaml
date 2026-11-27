@@ -1,12 +1,15 @@
 services:
   web:
+    image: ${WEB_IMAGE:-auto-candidate-web:local}
     build:
       context: ./web
       dockerfile: ../docker/web.Dockerfile
     ports:
       - "127.0.0.1:${WEB_PORT:-3000}:3000"
+    restart: unless-stopped
 
   backend:
+    image: ${BACKEND_IMAGE:-auto-candidate-backend:local}
     build:
       context: ./backend
       dockerfile: ../docker/backend.Dockerfile
@@ -25,11 +28,13 @@ services:
       MAIL_PASSWORD: "${MAIL_PASSWORD:-}"
       MAIL_SMTP_AUTH: "${MAIL_SMTP_AUTH:-false}"
       MAIL_STARTTLS_ENABLED: "${MAIL_STARTTLS_ENABLED:-false}"
-      MCP_ALLOWED_HOSTS: "${MCP_ALLOWED_HOSTS:-localhost:*,127.0.0.1:*}"
+      MCP_ALLOWED_HOSTS: "${MCP_ALLOWED_HOSTS:-localhost:*,127.0.0.1:*},backend:8080"
     ports:
       - "127.0.0.1:${BACKEND_PORT:-8080}:8080"
     volumes:
       - curriculos-data:/var/lib/auto-candidate/curriculos
+    networks: [default, modelo-mcp]
+    restart: unless-stopped
     depends_on:
       mysql:
         condition: service_healthy
@@ -42,6 +47,7 @@ services:
 
   mysql:
     image: mysql:8.4
+    restart: unless-stopped
     environment:
       MYSQL_DATABASE: "${MYSQL_DATABASE:-auto_candidate}"
       MYSQL_USER: "${MYSQL_USER:-auto_candidate}"
@@ -60,10 +66,26 @@ services:
       retries: 15
       start_period: 30s
 
-  auxiliar:
+  modelo:
+    image: ${MODELO_IMAGE:-auto-candidate-modelo:local}
     build:
       context: ./docker
-      dockerfile: auxiliar.Dockerfile
+      dockerfile: model.Dockerfile
+    depends_on:
+      backend:
+        condition: service_healthy
+    networks: [modelo-mcp]
+    restart: unless-stopped
+    init: true
+    read_only: true
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    tmpfs:
+      - /tmp:rw,nosuid,nodev,mode=1777
+    volumes:
+      - modelo-codex:/home/node/.codex
+      - modelo-workspace:/workspace
 
   smtp:
     image: axllent/mailpit:v1.27
@@ -74,3 +96,8 @@ services:
 volumes:
   mysql-data:
   curriculos-data:
+  modelo-codex:
+  modelo-workspace:
+
+networks:
+  modelo-mcp:

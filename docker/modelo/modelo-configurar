@@ -1,0 +1,33 @@
+#!/bin/sh
+set -eu
+umask 077
+
+# Serializa a troca com o uso do auth.json pelo Codex.
+exec 9>"$CODEX_HOME/.job.lock"
+if ! flock -w 300 9; then
+    echo 'O Codex ainda está em execução. Tente o deploy novamente ao terminar.' >&2
+    exit 1
+fi
+
+stage=$(mktemp -d "$CODEX_HOME/.credenciais.XXXXXX")
+trap 'rm -rf -- "$stage"' EXIT
+
+# A entrada é um JSON com o auth.json original e a API key do backend.
+cat > "$stage/entrada.json"
+if ! jq -ej '.authJson | strings | select(length > 0)' "$stage/entrada.json" \
+    > "$stage/auth.json" 2>/dev/null \
+    || ! jq -ej '.mcpApiKey | strings | select(. == "" or test("^[A-Za-z0-9_-]{43}$"))' "$stage/entrada.json" \
+    > "$stage/mcp-api-key" 2>/dev/null; then
+    echo 'Forneça authJson e use mcpApiKey para a chave do backend ou "" para pausar o modelo.' >&2
+    exit 1
+fi
+
+modelo-validar-auth "$stage/auth.json"
+
+sha256sum < "$stage/auth.json" > "$stage/auth.sha256"
+# O próprio Codex renova o auth.json. Preserve a versão renovada se a secret continuar igual.
+if [ ! -s "$CODEX_HOME/auth.json" ] || ! cmp -s "$stage/auth.sha256" "$CODEX_HOME/auth.sha256"; then
+    mv -fT "$stage/auth.json" "$CODEX_HOME/auth.json"
+    mv -fT "$stage/auth.sha256" "$CODEX_HOME/auth.sha256"
+fi
+mv -fT "$stage/mcp-api-key" "$CODEX_HOME/mcp-api-key"

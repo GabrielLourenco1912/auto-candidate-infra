@@ -45,3 +45,7 @@ build/
 /.env
 /.env.*
 !/.env.example
+
+# Entradas locais do modelo
+/docker/prompt.txt
+/docker/auth.json

@@ -1,0 +1,9 @@
+**
+!modelo/
+!modelo/config.toml
+!modelo/crontab
+!modelo/modelo-exec
+!modelo/modelo-configurar
+!modelo/modelo-mcp-headers
+!modelo/modelo-validar-auth
+!prompt.txt

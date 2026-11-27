@@ -1,0 +1,13 @@
+approval_policy = "never"
+# O Compose aplica o isolamento com usuário não root e raiz somente leitura.
+sandbox_mode = "danger-full-access"
+cli_auth_credentials_store = "file"
+
+[features]
+mcp_2026_07_28 = true
+
+[mcp_servers.meu-servidor]
+url = "http://backend:8080/mcp"
+http_headers_helper = "/usr/local/bin/modelo-mcp-headers"
+required = true
+startup_timeout_sec = 30

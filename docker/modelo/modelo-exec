@@ -1,0 +1,23 @@
+#!/bin/sh
+set -eu
+umask 077
+
+prompt=/etc/codex/prompt.txt
+[ -s "$prompt" ] || exit 0
+
+# Compartilha o lock com a atualização das credenciais no deploy.
+exec 9>"$CODEX_HOME/.job.lock"
+flock -n 9 || exit 0
+
+if [ ! -s "$CODEX_HOME/mcp-api-key" ]; then
+    echo 'Execução pulada. Configure a API key do backend para habilitar o MCP.'
+    exit 0
+fi
+if [ ! -s "$CODEX_HOME/auth.json" ]; then
+    echo 'Modelo sem login do Codex. Execute modelo-configurar.' >&2
+    exit 1
+fi
+
+echo "Iniciando Codex. Log detalhado em $CODEX_HOME/ultima-execucao.log."
+codex exec --ignore-user-config --skip-git-repo-check --ephemeral --color never - \
+    < "$prompt" > "$CODEX_HOME/ultima-execucao.log" 2>&1 9>&-

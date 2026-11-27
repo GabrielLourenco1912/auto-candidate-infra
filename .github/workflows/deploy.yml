@@ -1,0 +1,102 @@
+name: Publicar e implantar no GHCR
+
+on:
+  push:
+    branches: [main]
+
+concurrency:
+  group: deploy-main
+  cancel-in-progress: false
+
+permissions: {}
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          token: ${{ secrets.SUBMODULES_TOKEN || github.token }}
+          submodules: recursive
+          persist-credentials: false
+
+      - name: Testar backend
+        working-directory: backend
+        run: JAVA_HOME="$JAVA_HOME_21_X64" mvn -B -ntp verify
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+
+      - name: Verificar web
+        working-directory: web
+        run: |
+          npm ci
+          npm run lint
+          npm run test --if-present
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+
+      - name: Testar mobile
+        working-directory: mobile
+        run: flutter test
+
+  build:
+    needs: test
+    runs-on: ${{ case(vars.DEPLOY_ARCH == 'arm64', 'ubuntu-24.04-arm', 'ubuntu-24.04') }}
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      web_image: ${{ steps.images.outputs.web_image }}
+      backend_image: ${{ steps.images.outputs.backend_image }}
+      modelo_image: ${{ steps.images.outputs.modelo_image }}
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          token: ${{ secrets.SUBMODULES_TOKEN || github.token }}
+          submodules: recursive
+          persist-credentials: false
+
+      - name: Construir e publicar imagens
+        id: images
+        env:
+          CODEX_PROMPT: ${{ vars.CODEX_PROMPT }}
+          CODEX_AUTH_JSON: ${{ secrets.CODEX_AUTH_JSON }}
+          DEPLOY_ARCH: ${{ vars.DEPLOY_ARCH || 'amd64' }}
+          GHCR_TOKEN: ${{ github.token }}
+        run: bash .github/scripts/publish-images.sh
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+
+      - name: Implantar no host por SSH
+        env:
+          DEPLOY_HOST: ${{ vars.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ vars.DEPLOY_USER }}
+          DEPLOY_PATH: ${{ vars.DEPLOY_PATH }}
+          DEPLOY_PORT: ${{ vars.DEPLOY_PORT || '22' }}
+          DEPLOY_KNOWN_HOSTS: ${{ vars.DEPLOY_KNOWN_HOSTS }}
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_ENV: ${{ secrets.DEPLOY_ENV }}
+          CODEX_AUTH_JSON: ${{ secrets.CODEX_AUTH_JSON }}
+          MCP_API_KEY: ${{ secrets.MCP_API_KEY }}
+          GHCR_TOKEN: ${{ github.token }}
+          WEB_IMAGE: ${{ needs.build.outputs.web_image }}
+          BACKEND_IMAGE: ${{ needs.build.outputs.backend_image }}
+          MODELO_IMAGE: ${{ needs.build.outputs.modelo_image }}
+        run: bash .github/scripts/deploy-ssh.sh
