@@ -3,12 +3,22 @@ set -eu
 
 # O Codex inicia o helper com um ambiente filtrado, que pode omitir CODEX_HOME.
 key_file="${CODEX_HOME:-/home/node/.codex}/mcp-api-key"
+if [ ! -r "$key_file" ] || [ ! -s "$key_file" ]; then
+    echo "API key do MCP ausente, vazia ou sem permissão de leitura em $key_file." >&2
+    exit 1
+fi
+
 payload=$(jq -nc --rawfile apiKey "$key_file" '{apiKey: $apiKey}')
-if ! printf '%s' "$payload" \
-    | curl --fail --silent --show-error --max-time 10 \
+if ! response=$(printf '%s' "$payload" \
+    | curl --disable --fail --silent --show-error --max-time 10 \
         --header 'Content-Type: application/json' --data-binary @- \
-        'http://backend:8080/api/auth/api-key' \
-    | jq -ces '.[0].data.token | strings | select(length > 0) | {Authorization: ("Bearer " + .)}'; then
-    echo 'Não foi possível obter o JWT do MCP. Confira a API key e o backend.' >&2
+        'http://backend:8080/api/auth/api-key'); then
+    echo 'Falha na troca da API key do MCP por um JWT no backend.' >&2
+    exit 1
+fi
+
+if ! printf '%s' "$response" \
+    | jq -ces '.[0].data.token | strings | select(length > 0) | {Authorization: ("Bearer " + .)}' 2>/dev/null; then
+    echo 'A resposta do backend não contém um JWT válido em data.token.' >&2
     exit 1
 fi

@@ -11,3 +11,11 @@ url = "http://backend:8080/mcp"
 http_headers_helper = "/usr/local/bin/modelo-mcp-headers"
 required = true
 startup_timeout_sec = 30
+
+[mcp_servers.gupy]
+url = "https://candidates.mcp.api.gupy.io/mcp"
+required = false
+
+[mcp_servers.solides]
+url = "https://mcp.solides.com.br/ats/candidate"
+required = false

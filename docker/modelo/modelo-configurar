@@ -15,10 +15,13 @@ trap 'rm -rf -- "$stage"' EXIT
 # A entrada é um JSON com o auth.json original e a API key do backend.
 cat > "$stage/entrada.json"
 if ! jq -ej '.authJson | strings | select(length > 0)' "$stage/entrada.json" \
-    > "$stage/auth.json" 2>/dev/null \
-    || ! jq -ej '.mcpApiKey | strings | select(. == "" or test("^[A-Za-z0-9_-]{43}$"))' "$stage/entrada.json" \
+    > "$stage/auth.json" 2>/dev/null; then
+    echo 'Entrada inválida: forneça o conteúdo de CODEX_AUTH_JSON em authJson.' >&2
+    exit 1
+fi
+if ! jq -ej '.mcpApiKey | strings | select(. == "" or (length == 43 and test("^[A-Za-z0-9_-]{43}$")))' "$stage/entrada.json" \
     > "$stage/mcp-api-key" 2>/dev/null; then
-    echo 'Forneça authJson e use mcpApiKey para a chave do backend ou "" para pausar o modelo.' >&2
+    echo 'MCP_API_KEY inválida: use o valor de data.apiKey gerado pelo backend (43 caracteres) ou deixe a secret vazia para pausar o modelo.' >&2
     exit 1
 fi
 
