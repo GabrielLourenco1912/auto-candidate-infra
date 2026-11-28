@@ -1,6 +1,7 @@
 name: Publicar e implantar no GHCR
 
 on:
+  workflow_dispatch:
   push:
     branches: [main]
 
