@@ -18,6 +18,7 @@ RUN npm install --global --no-audit --no-fund @openai/codex@0.172.0 \
 
 COPY --from=cron-build --chmod=0755 /out/supercronic /usr/local/bin/supercronic
 COPY --chmod=0644 modelo/config.toml modelo/crontab /etc/codex/
+COPY --chmod=u=rwX,go=rX skills/ /etc/codex/skills/
 COPY --chmod=0755 modelo/modelo-exec modelo/modelo-configurar modelo/modelo-mcp-headers modelo/modelo-validar-auth /usr/local/bin/
 RUN --mount=type=bind,target=/build-context \
     if [ -f /build-context/prompt.txt ]; then \

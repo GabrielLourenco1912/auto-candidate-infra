@@ -6,4 +6,6 @@
 !modelo/modelo-configurar
 !modelo/modelo-mcp-headers
 !modelo/modelo-validar-auth
+!skills/
+!skills/**
 !prompt.txt

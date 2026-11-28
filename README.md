@@ -29,6 +29,8 @@ O endpoint MCP usa a mesma entrada do backend. Configure `MCP_ALLOWED_HOSTS` com
 
 O Supercronic dispara o Codex no minuto zero de cada hora. O modelo roda como usuário `node` (UID 1000) e usa o isolamento do Docker para executar comandos. O sistema de arquivos da imagem é somente leitura. O workspace, os temporários e o diretório de estado do Codex permitem escrita. Para gerar e conferir PDFs no workspace, a imagem inclui Python, ReportLab, fontes DejaVu e ferramentas do Poppler.
 
+A imagem inclui as skills de `docker/skills/`. Para adicionar uma skill, coloque a pasta dela com seu `SKILL.md` em `docker/skills/` e reconstrua a imagem. Para usar a skill de currículos, mencione `$tech-resume-optimizer` em `docker/prompt.txt` no ambiente local ou na variável `CODEX_PROMPT` do GitHub Actions antes de construir a imagem.
+
 Para habilitar o modelo localmente, crie `docker/prompt.txt`, exporte `MCP_API_KEY` com a chave ativa de uma conta do backend e importe o `auth.json` do seu login do Codex.
 
 ```sh
