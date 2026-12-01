@@ -165,6 +165,7 @@ O upload inicial insere o registro e grava o PDF recebido. A substituição grav
 | `url_origem` | `VARCHAR(2048)` | Não | Endereço do anúncio para candidatura manual |
 | `publicada_em` | `DATE` | Não | Data de publicação do anúncio |
 | `encerra_em` | `DATE` | Sim | Data de encerramento informada no anúncio |
+| `candidatado_em` | `DATE` | Sim | Data da candidatura registrada pelo usuário. `NULL` indica ausência de registro |
 | `endereco` | `VARCHAR(255)` | Sim | Localidade no formato `Cidade - UF` |
 | `modalidade` | `VARCHAR(50)` com `CHECK` | Sim | Enum `ModalidadeVaga` com `PRESENCIAL`, `HIBRIDO` e `REMOTO` |
 | `descricao` | `TEXT` | Não | Descrição do anúncio |
@@ -174,6 +175,7 @@ O upload inicial insere o registro e grava o PDF recebido. A substituição grav
 - `FK (usuario_id, id_curriculo_indicado) → curriculo(perfil_usuario_id, id)`. Cada vaga aponta para um currículo da mesma conta. Um currículo pode ser indicado para várias vagas.
 - `CHECK (encerra_em IS NULL OR encerra_em >= publicada_em)`.
 - O índice composto `(usuario_id, modalidade)` apoia o filtro de modalidade dentro da conta.
+- O índice composto `(usuario_id, candidatado_em)` apoia os filtros de candidatura da conta. A migração `V2` deixa a data nula nas vagas existentes. [Migração](../backend/src/main/resources/db/migration/V2__data_candidatura_vaga.sql)
 - `CHECK (score_compatibilidade BETWEEN 0 AND 100)`.
 - `CHECK (score_chance_entrevista BETWEEN 0 AND 100)`.
 
@@ -190,4 +192,4 @@ Uma vaga pode ter zero ou mais requisitos. O índice `(vaga_id, posicao)` apoia 
 
 ## Registro em lote
 
-O modelo pesquisa anúncios, estima a compatibilidade com o perfil e a chance de entrevista e compara as oportunidades com os currículos salvos. A ferramenta MCP registra o lote em uma transação. Cada vaga guarda a plataforma de origem, seus requisitos, scores, datas e o ULID obrigatório do currículo indicado. O usuário prossegue com a candidatura pela URL do anúncio.
+O modelo pesquisa anúncios, estima a compatibilidade com o perfil e a chance de entrevista e compara as oportunidades com os currículos salvos. A ferramenta MCP registra o lote em uma transação. Cada vaga guarda a plataforma de origem, seus requisitos, scores, datas e o ULID obrigatório do currículo indicado. O usuário prossegue com a candidatura pela URL do anúncio e registra a data em `candidatado_em` após o envio.

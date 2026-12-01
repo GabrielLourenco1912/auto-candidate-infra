@@ -111,6 +111,7 @@ erDiagram
         varchar(2048) url_origem "NOT NULL"
         date publicada_em "NOT NULL"
         date encerra_em "NULL, >= publicada_em"
+        date candidatado_em "NULL, data da candidatura, 2ª no índice de candidatura"
         varchar(255) endereco "NULL, Cidade - UF"
         varchar(50) modalidade "NULL, CHECK do enum ModalidadeVaga, 2ª no índice de modalidade"
         text descricao "NOT NULL"
@@ -141,6 +142,7 @@ erDiagram
     %% CREATE INDEX idx_curriculo_historico ON curriculo (perfil_usuario_id, criado_em DESC)
     %% CREATE INDEX idx_vaga_ranking ON vaga (usuario_id, score_compatibilidade DESC, score_chance_entrevista DESC)
     %% CREATE INDEX idx_vaga_modalidade ON vaga (usuario_id, modalidade)
+    %% CREATE INDEX idx_vaga_candidatura ON vaga (usuario_id, candidatado_em)
     %% CREATE INDEX idx_vaga_requisito_posicao ON vaga_requisito (vaga_id, posicao)
     %% O ranking ordena por compatibilidade e usa a chance de entrevista como desempate.
     %% PK e UNIQUE já definem índices. O InnoDB cria um índice para a FK quando falta um compatível.

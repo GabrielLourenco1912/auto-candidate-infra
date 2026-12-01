@@ -48,7 +48,8 @@ Em `POST /mcp`, o host usa `server/discover` para conhecer o servidor, `tools/li
 | `GET`, `PATCH`, `DELETE /api/curriculos/{id}` | `curriculo_obter`, `curriculo_atualizar`, `curriculo_excluir` | Consultar, editar metadados, substituir o PDF ou excluir o registro. |
 | `GET /api/curriculos/{id}/arquivo` | `curriculo_baixar` | Obter o PDF após validar a titularidade. |
 | `GET`, `POST /api/vagas` | `vagas_listar`, `vaga_registrar` | Listar vagas com filtros ou registrar um lote com currículo indicado em cada vaga. |
-| `GET`, `PATCH`, `DELETE /api/vagas/{id}` | `vaga_obter`, `vaga_atualizar`, `vaga_excluir` | Consultar, editar ou remover uma vaga salva. |
+| `GET /api/vagas/resumo` | `vagas_resumo` | Consultar os indicadores de vagas e candidaturas da conta. |
+| `GET`, `PATCH`, `DELETE /api/vagas/{id}` | `vaga_obter`, `vaga_atualizar`, `vaga_excluir` | Consultar, editar ou remover uma vaga salva. A edição inclui a data de candidatura. |
 
 ### Enviar currículo
 
@@ -83,6 +84,10 @@ Cada vaga aceita `requisitos` como uma lista ordenada de textos. O `PATCH` subst
 
 Use `origem`, `endereco` e `modalidade` como parâmetros de `GET /api/vagas` ou no objeto `filtros` de `vagas_listar`. Os filtros podem ser combinados. Para `origem` e `endereco`, use o nome completo da plataforma e a localidade completa, respectivamente. Ambas as comparações ignoram diferenças entre maiúsculas e minúsculas.
 
+Após realizar a candidatura, o usuário pode registrar a data em `candidatado_em` no formato `AAAA-MM-DD`. `PATCH /api/vagas/{id}` e `vaga_atualizar` preservam a data quando o campo é omitido e removem o registro quando ele é `null`. O filtro `candidatada` seleciona vagas com ou sem data, e `candidatado_desde` e `candidatado_ate` delimitam o período. O backend aplica a ordenação decrescente por publicação ou compatibilidade antes da paginação.
+
+O app consulta `GET /api/vagas/resumo` para montar a aba **Início**. O backend calcula os totais, a atividade dos últimos sete dias, as vagas abertas sem candidatura e a compatibilidade média em uma consulta restrita à conta. A ferramenta `vagas_resumo` usa a mesma consulta. [Campos e exemplos](../backend/README.md#vagas)
+
 ## Papel do modelo e do backend
 
 - **Perfil.** O modelo lê os dados profissionais, identifica lacunas e sugere melhorias. As alterações são executadas com as ferramentas de perfil. Se houver currículos associados, a exclusão do perfil retorna `409`. Quando permitida, remove o perfil, seus itens e vínculos na mesma operação.
@@ -96,4 +101,4 @@ Use `origem`, `endereco` e `modalidade` como parâmetros de `GET /api/vagas` ou 
 1. O usuário entra no aplicativo, cria a API Key e configura o host do modelo. O host troca a chave por um JWT e chama `tools/list`.
 2. O modelo consulta o perfil, pesquisa anúncios nas suas fontes e calcula os scores. Quando precisa refinar o perfil, sugere ajustes e aplica os dados confirmados por meio das ferramentas de perfil.
 3. O modelo consulta `curriculos_listar` e escolhe entre reutilizar um arquivo ou produzir um PDF. Para um novo currículo, envia o arquivo pronto com `curriculo_criar`. Para substituir o PDF de um currículo salvo, usa `curriculo_atualizar`. Em seguida, registra as vagas selecionadas em um lote com a plataforma de origem, requisitos, datas, scores e currículo indicado por vaga.
-4. No aplicativo, o usuário consulta as vagas com `GET /api/vagas`, pode filtrar pela plataforma, baixa o PDF e se candidata pelo anúncio original.
+4. No aplicativo, o usuário consulta as vagas, baixa o PDF e se candidata pelo anúncio original. Depois, registra a data no detalhe da vaga e acompanha os indicadores na aba **Início**.

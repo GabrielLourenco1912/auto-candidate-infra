@@ -10,7 +10,8 @@ flowchart LR
         gerenciarConta(["Consultar ou editar a própria conta"])
         gerenciarPerfil(["Gerenciar perfil, itens e vínculos"])
         gerenciarCurriculos(["Consultar, enviar PDF, editar,<br/>baixar ou excluir currículos"])
-        gerenciarVagas(["Consultar, filtrar, editar<br/>ou excluir vagas"])
+        gerenciarVagas(["Consultar, filtrar, ordenar,<br/>editar ou excluir vagas"])
+        acompanharCandidaturas(["Registrar a data da candidatura<br/>e acompanhar indicadores"])
         registrarVaga(["Registrar lote de vagas"])
         indicarCurriculo(["Indicar currículo da conta por vaga"])
 
@@ -24,6 +25,7 @@ flowchart LR
 
     usuario --- autenticar & gerenciarChave
     usuario --- gerenciarConta & gerenciarPerfil & gerenciarCurriculos & gerenciarVagas & registrarVaga
+    usuario --- acompanharCandidaturas
     modelo --- trocarChave & listarFerramentas
     modelo --- gerenciarConta & gerenciarPerfil & gerenciarCurriculos & gerenciarVagas & registrarVaga
     modelo --- pesquisar & produzirPdf
@@ -37,5 +39,5 @@ flowchart LR
     classDef externo fill:#fef3c7,stroke:#b45309,color:#78350f
     class usuario,modelo ator
     class autenticar,gerenciarChave,trocarChave,listarFerramentas sessao
-    class gerenciarConta,gerenciarPerfil,gerenciarCurriculos,gerenciarVagas,registrarVaga,indicarCurriculo caso
+    class gerenciarConta,gerenciarPerfil,gerenciarCurriculos,gerenciarVagas,acompanharCandidaturas,registrarVaga,indicarCurriculo caso
     class fontes,pesquisar,candidatar,produzirPdf externo

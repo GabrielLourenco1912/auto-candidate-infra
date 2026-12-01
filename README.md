@@ -18,16 +18,18 @@ O repositório raiz gerencia o ambiente com Docker Compose. O código das aplica
 | Backend | `http://localhost:8080`. Consulte `GET /health/ready` para verificar a conexão com o banco. |
 | MySQL | `mysql:3306` na rede do Compose, com dados no volume `mysql-data`. |
 | Currículos | PDFs no volume `curriculos-data`, com download pela API. |
-| Modelo | Codex CLI agendado de hora em hora. Arquivos em `/workspace`, no volume `modelo-workspace`. |
+| Modelo | Codex CLI agendado a cada três horas. Arquivos em `/workspace`, no volume `modelo-workspace`. |
 | Mailpit | `http://localhost:8025` para ler os códigos enviados pelo backend. |
 
 Para usar um SMTP externo, configure `MAIL_HOST`, `MAIL_PORT`, `MAIL_FROM` e as opções de autenticação e TLS do servidor no `.env`. Suba os serviços com `docker compose up --build --wait`. Em uma implantação HTTPS, defina `REFRESH_COOKIE_SECURE=true` e configure `CORS_ALLOWED_ORIGINS` com as origens da aplicação web.
 
 O endpoint MCP usa a mesma entrada do backend. Configure `MCP_ALLOWED_HOSTS` com as autoridades HTTP atendidas pelo MCP em uma implantação pública. [Arquitetura do MVP](docs/arquitetura-backend.md) · [Guia do backend](backend/README.md)
 
+O app Prumo registra a data das candidaturas confirmadas pelo usuário e reúne os indicadores da conta na aba **Início**. A migração `V2` do Flyway acrescenta `candidatado_em` na inicialização do backend. [Guia do app mobile](mobile/README.md) · [Contrato REST e MCP de vagas](backend/README.md#vagas)
+
 ## Modelo
 
-O Supercronic dispara o Codex no minuto zero de cada hora. O modelo roda como usuário `node` (UID 1000) e usa o isolamento do Docker para executar comandos. O sistema de arquivos da imagem é somente leitura. O workspace, os temporários e o diretório de estado do Codex permitem escrita. Para gerar e conferir PDFs no workspace, a imagem inclui Python, ReportLab, fontes DejaVu e ferramentas do Poppler.
+O Supercronic dispara o Codex às 00h, 03h, 06h e assim por diante, no fuso do contêiner. O modelo roda como usuário `node` (UID 1000) e usa o isolamento do Docker para executar comandos. O sistema de arquivos da imagem é somente leitura. O workspace, os temporários e o diretório de estado do Codex permitem escrita. Para gerar e conferir PDFs no workspace, a imagem inclui Python, ReportLab, fontes DejaVu e ferramentas do Poppler.
 
 A imagem inclui as skills de `docker/skills/`. Para adicionar uma skill, coloque a pasta dela com seu `SKILL.md` em `docker/skills/` e reconstrua a imagem. Para usar a skill de currículos, mencione `$tech-resume-optimizer` em `docker/prompt.txt` no ambiente local ou na variável `CODEX_PROMPT` do GitHub Actions antes de construir a imagem.
 

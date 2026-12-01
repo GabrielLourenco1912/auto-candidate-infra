@@ -30,7 +30,7 @@ flowchart TB
     subgraph rotasRest["Rotas REST de recursos"]
         direction LR
         perfil["<b>Conta e perfil</b><br/>GET, PUT /api/users/{id}<br/>GET, PUT, DELETE /api/perfil-cv<br/>GET, POST /api/perfil-cv/itens<br/>GET, PUT, DELETE /api/perfil-cv/itens/{id}<br/>GET, PUT /api/perfil-cv/experiencias/{id}/habilidades"]
-        arquivosVagas["<b>Currículos e vagas</b><br/>GET /api/curriculos · POST com PDF multipart<br/>GET, PATCH, DELETE /api/curriculos/{id}<br/>GET /api/curriculos/{id}/arquivo<br/>GET /api/vagas · filtros de origem, endereço e modalidade<br/>POST /api/vagas · registro em lote<br/>GET, PATCH, DELETE /api/vagas/{id}"]
+        arquivosVagas["<b>Currículos e vagas</b><br/>GET /api/curriculos · POST com PDF multipart<br/>GET, PATCH, DELETE /api/curriculos/{id}<br/>GET /api/curriculos/{id}/arquivo<br/>GET /api/vagas · filtros e ordenação<br/>GET /api/vagas/resumo · indicadores da conta<br/>POST /api/vagas · registro em lote<br/>GET, PATCH, DELETE /api/vagas/{id}"]
     end
 
     mcp["<b>POST /mcp</b><br/>server/discover · tools/list · tools/call<br/>curriculo_criar recebe o PDF pronto em Base64<br/>Gerenciar conta, perfil, currículos e vagas"]
@@ -55,6 +55,7 @@ flowchart TB
     servicos -->|"Grava o PDF recebido"| pdf
     saude -.->|"Verifica prontidão"| mysql
     servicos -->|"Vaga e currículo disponíveis no app"| candidatura
+    candidatura -->|"Usuário registra candidatado_em"| arquivosVagas
 
     classDef entrada fill:#e0f2fe,stroke:#0369a1,color:#0c4a6e
     classDef seguranca fill:#f3e8ff,stroke:#7e22ce,color:#3b0764
